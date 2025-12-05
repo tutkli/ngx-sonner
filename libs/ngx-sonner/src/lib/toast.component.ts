@@ -23,12 +23,13 @@ import {
 } from './internal/constants';
 import { AsComponentPipe } from './pipes/as-component.pipe';
 import { IsStringPipe } from './pipes/is-string.pipe';
+import { IsHtmlPipe } from './pipes/is-html.pipe';
 import { toastState } from './state';
 import { ToastProps } from './types';
 
 @Component({
   selector: 'ngx-sonner-toast',
-  imports: [NgComponentOutlet, IsStringPipe, AsComponentPipe],
+  imports: [NgComponentOutlet, IsStringPipe, IsHtmlPipe, AsComponentPipe],
   template: `
     <li
       #toastRef
@@ -124,7 +125,11 @@ import { ToastProps } from './types';
               data-title
               [class]="cn(classes().title, toast().classes?.title)">
               @if (title | isString) {
-                {{ toast().title }}
+                @if (toast().title | isHtml) {
+                  <span [innerHTML]="toast().title"></span>
+                } @else {
+                  {{ toast().title }}
+                }
               } @else {
                 <ng-container
                   *ngComponentOutlet="
@@ -146,7 +151,11 @@ import { ToastProps } from './types';
                 )
               ">
               @if (description | isString) {
-                {{ toast().description }}
+                @if (toast().description | isHtml) {
+                  <span [innerHTML]="toast().description"></span>
+                } @else {
+                  {{ toast().description }}
+                }
               } @else {
                 <ng-container
                   *ngComponentOutlet="
