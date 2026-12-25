@@ -6,7 +6,8 @@ import {
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NgxSonnerToaster, toast, toastState } from 'ngx-sonner';
+import { NgxSonnerToaster, toast } from 'ngx-sonner';
+import { toastState } from '../lib/state';
 import {
   ToasterTestComponent,
   ToastTestInputs,
@@ -79,6 +80,19 @@ describe('Toaster regressions', () => {
 
       expect(queryByText('Step 2')).toBeNull();
       expect(onAutoClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not restart the timer when another toast is updated', async () => {
+      const { queryByText } = await setup();
+
+      const id = toast('Other', { duration: Infinity });
+      toast('Closing', { duration: 400 });
+      await sleep(250);
+      toast('Other updated', { id, duration: Infinity });
+      await sleep(500);
+
+      expect(queryByText('Closing')).toBeNull();
+      expect(queryByText('Other updated')).not.toBeNull();
     });
 
     it('should not start the timer of a toast updated while hovered', async () => {
@@ -168,6 +182,30 @@ describe('Toaster regressions', () => {
       expect(styleOf('Bottom 2').getPropertyValue('--z-index')).toBe('2');
       expect(styleOf('Bottom 1').getPropertyValue('--offset')).toBe('14px');
       expect(styleOf('Bottom 1').getPropertyValue('--z-index')).toBe('1');
+    });
+
+    it('should measure a toast again when it is updated', async () => {
+      const { container, query } = await setup();
+      const offsetHeight = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.textContent?.includes('Long') ? 90 : 50;
+        });
+
+      toast('First', { duration: Infinity });
+      const id = toast('Second', { duration: Infinity });
+      await sleep(50);
+      const { style } = getToast(container, 'First');
+      expect(style.getPropertyValue('--offset')).toBe('64px');
+
+      toast('Long content', { id, duration: Infinity });
+      await sleep(50);
+      expect(style.getPropertyValue('--offset')).toBe('104px');
+      expect(query('ol')?.style.getPropertyValue('--front-toast-height')).toBe(
+        '90px'
+      );
+
+      offsetHeight.mockRestore();
     });
 
     it('should group a toast that repeats the position of the toaster', async () => {

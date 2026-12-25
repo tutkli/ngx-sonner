@@ -1,5 +1,5 @@
-import { toastState } from 'ngx-sonner';
 import { noop } from 'rxjs';
+import { toastState } from '../lib/state';
 import {
   ToasterTestComponent,
   ToastTestInputs,

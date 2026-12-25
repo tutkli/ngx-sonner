@@ -1,15 +1,14 @@
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   ElementRef,
   input,
-  linkedSignal,
   OnDestroy,
+  output,
   signal,
   untracked,
   viewChild,
@@ -17,11 +16,11 @@ import {
 import { cn } from './internal/cn';
 import {
   defaultClasses,
-  GAP,
   SWIPE_THRESHOLD,
   TIME_BEFORE_UNMOUNT,
   TOAST_LIFETIME,
 } from './internal/constants';
+import { ToastTimer } from './internal/toast-timer';
 import { AsComponentPipe } from './pipes/as-component.pipe';
 import { IsStringPipe } from './pipes/is-string.pipe';
 import { toastState } from './state';
@@ -202,28 +201,13 @@ import { ToastClassnames, ToastIconTemplates, ToastProps } from './types';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ToastComponent implements AfterViewInit, OnDestroy {
+export class ToastComponent implements OnDestroy {
   protected readonly cn = cn;
-
-  /** Toasts rendered in the same position as this one. */
-  toasts = computed(() =>
-    toastState
-      .toasts()
-      .filter(
-        toast => (toast.position ?? this.position()) === this.toastPosition()
-      )
-  );
-  /** Heights of the toasts rendered in the same position as this one. */
-  heights = computed(() => {
-    const ids = new Set(this.toasts().map(toast => toast.id));
-    return toastState.heights().filter(height => ids.has(height.toastId));
-  });
-  removeHeight = toastState.removeHeight;
-  addHeight = toastState.addHeight;
-  dismiss = toastState.dismiss;
 
   toast = input.required<ToastProps['toast']>();
   index = input.required<ToastProps['index']>();
+  offset = input.required<ToastProps['offset']>();
+  stackSize = input.required<ToastProps['stackSize']>();
   expanded = input.required<ToastProps['expanded']>();
   _invert = input.required<ToastProps['invert']>({ alias: 'invert' });
   position = input.required<ToastProps['position']>();
@@ -243,12 +227,16 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
   _style = input<Record<string, unknown>>({}, { alias: 'style' });
   iconTemplates = input<ToastIconTemplates>({});
 
+  heightChange = output<number>();
+  /** Emits when the exit animation starts. */
+  closing = output<void>();
+
   mounted = signal(false);
   removed = signal(false);
   swiping = signal(false);
   swipeOut = signal(false);
   offsetBeforeRemove = signal(0);
-  initialHeight = signal(0);
+  height = signal(0);
 
   toastRef = viewChild.required<ElementRef<HTMLLIElement>>('toastRef');
 
@@ -264,45 +252,26 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
   toastPosition = computed(() => this.toast().position ?? this.position());
   toastDescriptionClass = computed(() => this.toast().descriptionClass ?? '');
 
-  heightIndex = computed(() =>
-    this.heights().findIndex(height => height.toastId === this.toast().id)
-  );
-
-  offset = linkedSignal({
-    source: () => ({
-      heightIndex: this.heightIndex(),
-      toastsHeightBefore: this.toastsHeightBefore(),
-    }),
-    computation: ({ heightIndex, toastsHeightBefore }) =>
-      Math.round(heightIndex * GAP + toastsHeightBefore),
-  });
-
-  closeTimerStartTimeRef = 0;
-  lastCloseTimerStartTimeRef = 0;
   pointerStartRef: { x: number; y: number } | null = null;
 
   coords = computed(() => this.toastPosition().split('-'));
-  toastsHeightBefore = computed(() =>
-    this.heights().reduce((prev, curr, reducerIndex) => {
-      if (reducerIndex >= this.heightIndex()) return prev;
-      return prev + curr.height;
-    }, 0)
-  );
   invert = computed(() => this.toast().invert ?? this._invert());
   closeButton = computed(() => this.toast().closeButton ?? this._closeButton());
   disabled = computed(() => this.toastType() === 'loading');
 
-  timeoutId: ReturnType<typeof setTimeout> | undefined;
-  remainingTime = 0;
+  private readonly timer = new ToastTimer(() => {
+    this.toast().onAutoClose?.(this.toast());
+    this.deleteToast();
+  });
 
-  resolvedDuration = computed(
-    () => this.toast().duration ?? this.duration() ?? TOAST_LIFETIME
-  );
-  isPromiseLoadingOrInfiniteDuration = computed(
-    () =>
-      (this.toast().promise && this.toastType() === 'loading') ||
-      this.resolvedDuration() === Number.POSITIVE_INFINITY
-  );
+  /** Milliseconds until the toast closes, or `null` if it stays open. */
+  autoCloseDuration = computed(() => {
+    const toast = this.toast();
+    if (toast.promise && this.toastType() === 'loading') return null;
+
+    const duration = toast.duration ?? this.duration() ?? TOAST_LIFETIME;
+    return duration === Number.POSITIVE_INFINITY ? null : duration;
+  });
 
   toastClasses = computed(() =>
     cn(
@@ -317,35 +286,25 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
   toastStyle = computed(() => ({
     '--index': `${this.index()}`,
     '--toasts-before': `${this.index()}`,
-    '--z-index': `${this.toasts().length - this.index()}`,
+    '--z-index': `${this.stackSize() - this.index()}`,
     '--offset': `${this.removed() ? this.offsetBeforeRemove() : this.offset()}px`,
-    '--initial-height': this.expandByDefault()
-      ? 'auto'
-      : `${this.initialHeight()}px`,
+    '--initial-height': this.expandByDefault() ? 'auto' : `${this.height()}px`,
     ...this._style(),
     ...this.toast().style,
   }));
 
   constructor() {
     effect(() => {
-      if (this.toast().updated) {
-        // if the toast has been updated after the initial render,
-        // we want to reset the timer and set the remaining time to the
-        // new duration
-        untracked(() => this.restartTimer());
-      }
+      this.toast();
+      this.timer.reset(this.removed() ? null : this.autoCloseDuration());
     });
 
-    afterRenderEffect(onCleanup => {
-      if (!this.isPromiseLoadingOrInfiniteDuration()) {
-        if (this.expanded() || this.interacting()) {
-          this.pauseTimer();
-        } else {
-          this.startTimer();
-        }
+    effect(() => {
+      if (this.expanded() || this.interacting()) {
+        this.timer.pause();
+      } else {
+        this.timer.resume();
       }
-
-      onCleanup(() => clearTimeout(this.timeoutId));
     });
 
     effect(() => {
@@ -353,73 +312,45 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
         untracked(() => this.deleteToast());
       }
     });
-  }
 
-  ngAfterViewInit() {
-    this.remainingTime = this.resolvedDuration();
-    this.mounted.set(true);
-    const height = this.toastRef().nativeElement.getBoundingClientRect().height;
-    this.initialHeight.set(height);
-    this.addHeight({ toastId: this.toast().id, height });
+    afterRenderEffect(() => {
+      this.toast();
+      if (this.removed()) return;
+
+      untracked(() => {
+        this.measure();
+        this.mounted.set(true);
+      });
+    });
   }
 
   ngOnDestroy() {
-    clearTimeout(this.timeoutId);
-    this.removeHeight(this.toast().id);
+    this.timer.stop();
   }
 
   deleteToast() {
     if (this.removed()) return;
 
-    clearTimeout(this.timeoutId);
-    this.removed.set(true);
+    this.timer.stop();
     this.offsetBeforeRemove.set(this.offset());
+    this.removed.set(true);
+    this.closing.emit();
 
-    this.removeHeight(this.toast().id);
-
-    setTimeout(() => {
-      this.dismiss(this.toast().id);
-    }, TIME_BEFORE_UNMOUNT);
+    const { id } = this.toast();
+    setTimeout(() => toastState.dismiss(id), TIME_BEFORE_UNMOUNT);
   }
 
-  // If toast's duration changes, it will be out of sync with the
-  // remainingAtTimeout, so we know we need to restart the timer
-  // with the new duration
+  /** Measures the content, whose height is fixed by the styles once mounted. */
+  private measure() {
+    const element = this.toastRef().nativeElement;
+    const { height } = element.style;
+    element.style.height = 'auto';
+    const measured = element.offsetHeight;
+    element.style.height = height;
 
-  // Pause the timer on each hover
-  pauseTimer() {
-    if (this.lastCloseTimerStartTimeRef < this.closeTimerStartTimeRef) {
-      // Get the elapsed time since the timer started
-      const elapsedTime = new Date().getTime() - this.closeTimerStartTimeRef;
-      this.remainingTime = this.remainingTime - elapsedTime;
-    }
-
-    this.lastCloseTimerStartTimeRef = new Date().getTime();
-  }
-
-  restartTimer() {
-    clearTimeout(this.timeoutId);
-    this.remainingTime = this.resolvedDuration();
-
-    if (
-      this.isPromiseLoadingOrInfiniteDuration() ||
-      this.expanded() ||
-      this.interacting()
-    ) {
-      return;
-    }
-
-    this.startTimer();
-  }
-
-  startTimer() {
-    clearTimeout(this.timeoutId);
-    this.closeTimerStartTimeRef = new Date().getTime();
-    // Let the toast know it has started
-    this.timeoutId = setTimeout(() => {
-      this.toast().onAutoClose?.(this.toast());
-      this.deleteToast();
-    }, this.remainingTime);
+    if (this.mounted() && measured === this.height()) return;
+    this.height.set(measured);
+    this.heightChange.emit(measured);
   }
 
   onPointerDown(event: PointerEvent) {

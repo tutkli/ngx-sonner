@@ -1,7 +1,6 @@
 import { signal, Type, untracked } from '@angular/core';
 import {
   ExternalToast,
-  HeightT,
   PromiseData,
   PromiseT,
   ToastT,
@@ -12,11 +11,6 @@ let toastsCounter = 0;
 
 function createToastState() {
   const toasts = signal<ToastT[]>([]);
-  const heights = signal<HeightT[]>([]);
-
-  function addToast(data: ToastT) {
-    toasts.update(prev => [data, ...prev]);
-  }
 
   function create(
     data: ExternalToast & {
@@ -25,7 +19,7 @@ function createToastState() {
       promise?: PromiseT;
     }
   ) {
-    const { message, ...rest } = data;
+    const { message: title, ...rest } = data;
     const id =
       typeof data?.id === 'number' || (data.id && data.id?.length > 0)
         ? data.id
@@ -34,26 +28,14 @@ function createToastState() {
     const dismissible = data.dismissible ?? true;
     const type = data.type ?? 'default';
 
-    const alreadyExists = untracked(toasts).some(toast => toast.id === id);
+    const changes = { ...rest, id, title, dismissible, type };
 
-    if (alreadyExists) {
+    if (untracked(toasts).some(toast => toast.id === id)) {
       toasts.update(prev =>
-        prev.map(toast => {
-          if (toast.id === id) {
-            return {
-              ...toast,
-              ...data,
-              id,
-              title: message,
-              dismissible,
-              type,
-              updated: true,
-            };
-          } else return { ...toast, updated: false };
-        })
+        prev.map(toast => (toast.id === id ? { ...toast, ...changes } : toast))
       );
     } else {
-      addToast({ ...rest, id, title: message, dismissible: dismissible, type });
+      toasts.update(prev => [changes, ...prev]);
     }
 
     return id;
@@ -164,27 +146,12 @@ function createToastState() {
     return id;
   }
 
-  function removeHeight(id: number | string) {
-    heights.update(prev => prev.filter(height => height.toastId !== id));
-  }
-
-  function addHeight(height: HeightT) {
-    heights.update(prev => [height, ...prev].sort(sortHeights));
-  }
-
-  const sortHeights = (a: HeightT, b: HeightT) =>
-    toasts().findIndex(t => t.id === a.toastId) -
-    toasts().findIndex(t => t.id === b.toastId);
-
   function reset() {
     toasts.set([]);
-    heights.set([]);
   }
 
   return {
-    //methods
     create,
-    addToast,
     dismiss,
     message,
     error,
@@ -194,12 +161,8 @@ function createToastState() {
     loading,
     promise,
     custom,
-    removeHeight,
-    addHeight,
     reset,
-    // signals
     toasts: toasts.asReadonly(),
-    heights: heights.asReadonly(),
   };
 }
 
