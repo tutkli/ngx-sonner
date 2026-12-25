@@ -61,8 +61,10 @@ function createToastState() {
         prev.map(toast => {
           if (toast.id !== id) return toast;
           if (toast.closing) return changes;
+          const isLoadingAgain = type === 'loading' && toast.type !== 'loading';
           return {
             ...toast,
+            promise: isLoadingAgain ? undefined : toast.promise,
             ...changes,
             inputs: changes.inputs ?? getReusableInputs(toast, changes),
           };
