@@ -7,22 +7,14 @@ export type Expand<T> = T extends object
   : T;
 
 export type ToastTypes =
-  | 'action'
-  | 'success'
-  | 'info'
-  | 'warning'
-  | 'error'
-  | 'loading'
-  | 'default';
+  'action' | 'success' | 'info' | 'warning' | 'error' | 'loading' | 'default';
 
 export type PromiseT<Data = unknown> = Promise<Data> | (() => Promise<Data>);
 
 export type PromiseData<ToastData = unknown> = ExternalToast & {
   loading?: string | Type<unknown>;
   success?:
-    | string
-    | Type<unknown>
-    | ((data: ToastData) => Type<unknown> | string);
+    string | Type<unknown> | ((data: ToastData) => Type<unknown> | string);
   error?: string | Type<unknown> | ((error: unknown) => Type<unknown> | string);
   finally?: () => void | Promise<void>;
 };
@@ -121,10 +113,6 @@ export type ToastT = {
    * @default 'bottom-right'
    */
   position?: Position;
-  /**
-   * @internal This is used to determine if the toast has been updated to determine when to reset timer.
-   */
-  updated?: boolean;
 };
 
 export type Position =
@@ -135,17 +123,7 @@ export type Position =
   | 'top-center'
   | 'bottom-center';
 
-export type HeightT = {
-  height: number;
-  toastId: number | string;
-};
-
 export type Theme = 'light' | 'dark' | 'system';
-
-export type ToastToDismiss = {
-  id: number | string;
-  dismiss: boolean;
-};
 
 export type ExternalToast = Omit<ToastT, 'id' | 'type' | 'title'> & {
   id?: number | string;
@@ -318,6 +296,8 @@ type ToastTypeClasses = Partial<Record<ToastTypes, string>>;
 export type ToastProps = {
   toast: ToastT;
   index: number;
+  offset: number;
+  stackSize: number;
   expanded: boolean;
   invert: boolean;
   position: Position;

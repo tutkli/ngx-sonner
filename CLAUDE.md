@@ -26,16 +26,18 @@ CI runs the build, the library tests and lint.
 
 ## Architecture
 
-**State is a module-level singleton, not an Angular service.** `state.ts` creates `toastState`, holding the `toasts` and `heights` signals, and exports `toast`, a function with the type variants (`success`, `promise`, `custom`...) attached through `Object.assign`. This lets `toast()` be called outside any injection context. Consequences:
+**State is a module-level singleton, not an Angular service.** `state.ts` creates `toastState`, holding the `toasts` signal, and exports `toast`, a function with the type variants (`success`, `promise`, `custom`...) attached through `Object.assign`. This lets `toast()` be called outside any injection context. Consequences:
 
 - A new `toast.*` method must be added to `createToastState()`'s return value and to the `Object.assign` call.
-- Every `NgxSonnerToaster` instance reads the same state, so toasts created before the toaster exists are rendered once it does. On the server the toaster renders no toasts and its constructor calls `reset()`, since the state is shared between requests.
+- Every `NgxSonnerToaster` instance reads the same state, so toasts created before the toaster exists are rendered once it does. On the server the toaster renders no toasts and its constructor calls `toastState.reset()`, since the state is shared between requests.
 - `create()` reads its own signals with `untracked`, so that `toast()` can be called inside an `effect`.
-- Tests must call `toastState.reset()` between cases.
+- `toastState` is internal: `index.ts` lists the public API explicitly. Tests import it by relative path and must call `toastState.reset()` between cases.
 
-**Rendering.** `NgxSonnerToaster` renders one `<ol>` per position in use: its own `position` first, then any set by individual toasts. `ToastFilterPipe` puts toasts without a position in the first list. The toaster passes its options down to `ToastComponent`, which merges them with the per-toast ones.
+**Rendering.** `NgxSonnerToaster` renders one `<ol>` per stack returned by `createStacks()` (`internal/stacks.ts`), which groups the toasts by position, with the toaster's own `position` first, and computes the offset of each one. The toaster passes its options down to `ToastComponent`, which merges them with the per-toast ones.
 
-**Toast lifecycle.** Calling `toast()` with an existing `id` updates that toast and sets `updated: true`, which makes `ToastComponent` restart its timer; promise toasts use the same path to go from loading to success/error. Each `ToastComponent` owns its auto-close timer, paused while the toaster is expanded or being interacted with. There are two removal paths:
+**Heights.** CSS fixes the height of mounted toasts, so `ToastComponent` measures its content after rendering and whenever its toast changes, and emits `heightChange`. The toaster keeps the heights; a toast without one, such as one that is closing, takes up no space in the stack.
+
+**Toast lifecycle.** Calling `toast()` with an existing `id` replaces only that toast object in the state. `ToastComponent` restarts its `ToastTimer` (`internal/toast-timer.ts`) when its toast changes, so the other toasts must keep their identity; promise toasts use the same path to go from loading to success/error. The timer is paused while the toaster is expanded or being interacted with. There are two removal paths:
 
 - `ToastComponent.deleteToast()` (timer, swipe, buttons) sets `removed`, waits `TIME_BEFORE_UNMOUNT` for the exit animation, then calls `toastState.dismiss(id)`.
 - `toast.dismiss()` removes the toast from state immediately, with no exit animation or `onDismiss` callback.

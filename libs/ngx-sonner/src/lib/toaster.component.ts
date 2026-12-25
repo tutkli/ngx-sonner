@@ -25,21 +25,15 @@ import {
   VIEWPORT_OFFSET,
   VISIBLE_TOASTS_AMOUNT,
 } from './internal/constants';
+import { createStacks, ToastHeights } from './internal/stacks';
 import { LoaderComponent } from './loader.component';
-import { ToastFilterPipe } from './pipes/toast-filter.pipe';
 import { toastState } from './state';
 import { ToastComponent } from './toast.component';
-import {
-  Position,
-  Theme,
-  ToasterProps,
-  ToastIconTemplates,
-  ToastT,
-} from './types';
+import { Theme, ToasterProps, ToastIconTemplates, ToastT } from './types';
 
 @Component({
   selector: 'ngx-sonner-toaster',
-  imports: [ToastComponent, ToastFilterPipe, IconComponent, LoaderComponent],
+  imports: [ToastComponent, IconComponent, LoaderComponent],
   template: `
     @if (isBrowser && toasts().length > 0) {
       <section
@@ -47,7 +41,7 @@ import {
           containerAriaLabel() ?? 'Notifications ' + hotKeyLabel()
         "
         [tabIndex]="-1">
-        @for (pos of possiblePositions(); track pos) {
+        @for (stack of stacks(); track stack.position) {
           <ol
             #listRef
             [tabIndex]="-1"
@@ -56,8 +50,8 @@ import {
             [attr.data-theme]="actualTheme()"
             [attr.data-rich-colors]="richColors()"
             [attr.dir]="dir() === 'auto' ? getDocumentDirection() : dir()"
-            [attr.data-y-position]="pos.split('-')[0]"
-            [attr.data-x-position]="pos.split('-')[1]"
+            [attr.data-y-position]="stack.position.split('-')[0]"
+            [attr.data-x-position]="stack.position.split('-')[1]"
             (blur)="handleBlur($event)"
             (focus)="handleFocus($event)"
             (mouseenter)="expanded.set(true)"
@@ -65,15 +59,21 @@ import {
             (mouseleave)="handleMouseLeave()"
             (pointerdown)="handlePointerDown($event)"
             (pointerup)="interacting.set(false)"
-            [style.--front-toast-height]="frontToastHeights().get(pos)"
+            [style.--front-toast-height.px]="stack.frontHeight"
             [style]="toasterStyles()">
             @for (
-              toast of toasts() | toastFilter: $index : pos;
-              track toast.id
+              item of stack.toasts;
+              track item.toast.id;
+              let index = $index
             ) {
+              @let toast = item.toast;
               <ngx-sonner-toast
-                [index]="$index"
+                [index]="index"
                 [toast]="toast"
+                [offset]="item.offset"
+                [stackSize]="stack.toasts.length"
+                (heightChange)="setHeight(toast.id, $event)"
+                (closing)="deleteHeight(toast.id)"
                 [invert]="invert()"
                 [visibleToasts]="visibleToasts()"
                 [closeButton]="closeButton()"
@@ -119,9 +119,7 @@ import {
 export class NgxSonnerToaster implements OnDestroy {
   protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  toasts = toastState.toasts;
-  heights = toastState.heights;
-  reset = toastState.reset;
+  protected readonly toasts = toastState.toasts;
 
   invert = input<ToasterProps['invert'], boolean | string>(false, {
     transform: booleanAttribute,
@@ -152,18 +150,19 @@ export class NgxSonnerToaster implements OnDestroy {
   _class = input('', { alias: 'class' });
   _style = input<Record<string, string>>({}, { alias: 'style' });
 
-  possiblePositions = computed(
-    () =>
-      Array.from(
-        new Set(
-          [
-            this.position(),
-            ...this.toasts()
-              .filter(toast => toast.position)
-              .map(toast => toast.position),
-          ].filter(Boolean)
-        )
-      ) as Position[]
+  /** Heights of the toasts that are not closing. */
+  private readonly heights = linkedSignal<ToastT[], ToastHeights>({
+    source: this.toasts,
+    computation: (toasts, previous) => {
+      const ids = new Set(toasts.map(toast => toast.id));
+      return new Map(
+        Array.from(previous?.value ?? []).filter(([id]) => ids.has(id))
+      );
+    },
+  });
+
+  stacks = computed(() =>
+    createStacks(this.toasts(), this.heights(), this.position())
   );
 
   expanded = linkedSignal<ToastT[], boolean>({
@@ -199,23 +198,6 @@ export class NgxSonnerToaster implements OnDestroy {
     this.hotKey().join('+').replace(/Key/g, '').replace(/Digit/g, '')
   );
 
-  frontToastHeights = computed(() => {
-    const heights = new Map(
-      this.heights().map(({ toastId, height }) => [toastId, height])
-    );
-    const frontHeights = new Map<Position, string>();
-
-    for (const toast of this.toasts()) {
-      const position = toast.position ?? this.position();
-      const height = heights.get(toast.id);
-      if (height !== undefined && !frontHeights.has(position)) {
-        frontHeights.set(position, `${height}px`);
-      }
-    }
-
-    return frontHeights;
-  });
-
   toasterStyles = computed(() => ({
     '--offset':
       typeof this.offset() === 'number'
@@ -228,7 +210,7 @@ export class NgxSonnerToaster implements OnDestroy {
 
   constructor() {
     if (!this.isBrowser) {
-      this.reset();
+      toastState.reset();
     } else {
       document.addEventListener('keydown', this.handleKeydown);
       window
@@ -244,6 +226,18 @@ export class NgxSonnerToaster implements OnDestroy {
         .matchMedia('(prefers-color-scheme: dark)')
         .removeEventListener('change', this.handleThemePreferenceChange);
     }
+  }
+
+  setHeight(id: ToastT['id'], height: number) {
+    this.heights.update(heights => new Map(heights).set(id, height));
+  }
+
+  deleteHeight(id: ToastT['id']) {
+    this.heights.update(heights => {
+      const next = new Map(heights);
+      next.delete(id);
+      return next;
+    });
   }
 
   handleBlur(event: FocusEvent) {
