@@ -81,7 +81,8 @@ import { GuideSection } from './guide-section';
         <p>
           The toasts can be swiped towards the edges next to them: down or to
           the right with the default position. Set <code>dismissible</code> to
-          <code>false</code> in a toast to prevent it.
+          <code>false</code> in a toast to prevent it, which also disables its
+          close and cancel buttons.
         </p>
         <docs-code-block [code]="swipeDirections" language="typescript" />
       </docs-guide-section>
