@@ -68,6 +68,7 @@ export class App {
     - [Dismissing toasts programmatically](#dismissing-toasts-programmatically)
     - [Getting the open toasts](#getting-the-open-toasts)
 - [Toaster](#toaster)
+  - [Configuration](#configuration)
   - [Theme](#theme)
   - [Position](#position)
   - [Expand](#expand)
@@ -77,6 +78,8 @@ export class App {
   - [Custom offset](#custom-offset)
   - [Gap](#gap)
   - [Swipe directions](#swipe-directions)
+  - [Text direction](#text-direction)
+  - [Inverted colors](#inverted-colors)
   - [Several toasters](#several-toasters)
   - [Duration](#duration)
   - [Keyboard focus](#keyboard-focus)
@@ -239,7 +242,7 @@ toast.custom(CustomToast);
 
 The components rendered inside a toast can inject `ToastRef` to close it with `dismiss()`, which also calls `onDismiss`. It has the `id` of the toast too, in case you want to update it.
 
-Use `componentProps` to set the inputs of the component. They can be functions, which lets you react to what happens inside it.
+Use `inputs` to set the inputs of the component. They can be functions, which lets you react to what happens inside it. The names and the types of the signal inputs are checked. The components used as `icon` or `description` do not receive them.
 
 ```ts
 import { Component, inject, input } from '@angular/core';
@@ -268,7 +271,7 @@ export class EventToast {
 
 ```ts
 toast.custom(EventToast, {
-  componentProps: {
+  inputs: {
     eventName: 'Louvre Museum',
     onRevert: () => this.restoreEvent(),
   },
@@ -342,9 +345,40 @@ openToasts = computed(() => toast.getToasts().length);
 
 This component renders all the toasts, you can place it anywhere in your app.
 
+### Configuration
+
+Set the default options of all the toasters with `provideSonner`, in the providers of the application:
+
+```ts
+import { provideSonner } from 'ngx-sonner';
+
+bootstrapApplication(App, {
+  providers: [
+    provideSonner({
+      position: 'top-center',
+      hotKey: ['KeyC'],
+      offset: '80px',
+      gap: 8,
+    }),
+  ],
+});
+```
+
+Pass a function to use `inject()` or to update the options when a signal changes:
+
+```ts
+provideSonner(() => ({
+  containerAriaLabel: inject(Translations).notifications(),
+}));
+```
+
+These options can also be set through the inputs of a toaster, which take priority: `theme`, `position`, `expand`, `richColors`, `closeButton`, `duration`, `visibleToasts`, `toastOptions` and `appendToBody`. The `toastOptions` of both are merged.
+
+To configure only some toasters, add `provideSonner` to the `providers` of the component that contains them. It replaces the configuration of the application.
+
 ### Theme
 
-You can change the theme using the `theme` prop. Default theme is light.
+You can change the theme with the `theme` option. Default theme is light.
 
 ```html
 <ngx-sonner-toaster theme="dark" />
@@ -352,7 +386,7 @@ You can change the theme using the `theme` prop. Default theme is light.
 
 ### Position
 
-You can change the position through the `position` prop on the `<ngx-sonner-toaster />` component. Default is `bottom-right`.
+You can change the position with the `position` option. Default is `bottom-right`.
 
 ```html
 <!-- Available positions -->
@@ -363,7 +397,7 @@ You can change the position through the `position` prop on the `<ngx-sonner-toas
 
 ### Expand
 
-Toasts can also be expanded by default through the `expand` prop. You can also change the amount of visible toasts which is 3 by default.
+Toasts can also be expanded by default with the `expand` option. You can also change the amount of visible toasts which is 3 by default.
 
 ```html
 <ngx-sonner-toaster expand visibleToasts="9" />
@@ -386,7 +420,7 @@ You can change the default icons by providing a template for each of them inside
 
 ### Close button
 
-Add a close button to all toasts that shows on hover by adding the `closeButton` prop.
+Add a close button to all toasts with the `closeButton` option.
 
 ```html
 <ngx-sonner-toaster closeButton />
@@ -402,7 +436,7 @@ Its label for screen readers is `Close toast`. You can change it through `toastO
 
 ### Rich colors
 
-You can make error and success state more colorful by adding the `richColors` prop.
+You can make error and success state more colorful with the `richColors` option.
 
 ```html
 <ngx-sonner-toaster richColors />
@@ -418,30 +452,52 @@ toast.success('Event has been created', { richColors: true });
 
 Offset from the edges of the screen, `32px` by default. Use `mobileOffset` for screens up to 600px wide, where the default is `16px`.
 
-```html
-<ngx-sonner-toaster offset="80px" mobileOffset="24px" />
+```ts
+provideSonner({ offset: '80px', mobileOffset: '24px' });
 ```
 
 Both can be different on each side. The sides you leave out keep the default offset.
 
-```html
-<ngx-sonner-toaster [offset]="{ top: 80, right: '5vw' }" />
+```ts
+provideSonner({ offset: { top: 80, right: '5vw' } });
 ```
 
 ### Gap
 
 Distance in pixels between the toasts when they are expanded, 14 by default.
 
-```html
-<ngx-sonner-toaster gap="8" />
+```ts
+provideSonner({ gap: 8 });
 ```
 
 ### Swipe directions
 
 Toasts can be swiped towards the edges next to them: down or to the right with the default position. Use `swipeDirections` to change it.
 
-```html
-<ngx-sonner-toaster [swipeDirections]="['left', 'right']" />
+```ts
+provideSonner({ swipeDirections: ['left', 'right'] });
+```
+
+### Text direction
+
+The toasts follow the direction of the document. Use `dir` to set it:
+
+```ts
+provideSonner({ dir: 'rtl' });
+```
+
+### Inverted colors
+
+Use `invert` to show dark toasts in light mode and vice versa.
+
+```ts
+provideSonner({ invert: true });
+```
+
+Or only for a toast:
+
+```ts
+toast('Event has been created', { invert: true });
 ```
 
 ### Several toasters
@@ -494,8 +550,8 @@ toast('Event has been created', {
 
 You can focus on the toast area by pressing ⌥/alt + T. The toasts stay open while you navigate them with the keyboard, and the focus goes back to where it was when you leave them. You can override it by providing an array of `event.code` values for each key.
 
-```html
-<ngx-sonner-toaster [hotKey]="['KeyC']" />
+```ts
+provideSonner({ hotKey: ['KeyC'] });
 ```
 
 Use an empty array to disable the shortcut.
@@ -504,8 +560,8 @@ Use an empty array to disable the shortcut.
 
 The region that contains the toasts is labelled `Notifications` followed by the keyboard shortcut. Use `containerAriaLabel` to replace the whole label, for example to translate it.
 
-```html
-<ngx-sonner-toaster containerAriaLabel="Avisos (Alt + T)" />
+```ts
+provideSonner({ containerAriaLabel: 'Avisos (Alt + T)' });
 ```
 
 ## Styling

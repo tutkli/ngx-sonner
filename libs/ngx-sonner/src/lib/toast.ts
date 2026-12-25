@@ -15,6 +15,7 @@ import {
   untracked,
 } from '@angular/core';
 import { cn } from './internal/cn';
+import { ToasterSettings } from './internal/settings';
 import {
   getDefaultSwipeDirections,
   getSwipe,
@@ -28,13 +29,7 @@ import { toastState } from './state';
 import { ToastIcon } from './toast-icon';
 import { ToastLoader } from './toast-loader';
 import { ToastRef } from './toast-ref';
-import {
-  ActiveToast,
-  Position,
-  SwipeDirection,
-  ToastIconTemplates,
-  ToastOptions,
-} from './types';
+import { ActiveToast, Position, ToastIconTemplates } from './types';
 
 @Component({
   selector: 'li[ngx-sonner-toast]',
@@ -58,12 +53,12 @@ import {
     '[attr.data-swiping]': 'swiping()',
     '[attr.data-dismissible]': 'toast().dismissible',
     '[attr.data-type]': 'type()',
-    '[attr.data-rich-colors]': 'toast().richColors ?? richColors()',
-    '[attr.data-invert]': 'toast().invert ?? invert()',
+    '[attr.data-rich-colors]': 'toast().richColors ?? settings().richColors',
+    '[attr.data-invert]': 'toast().invert ?? settings().invert',
     '[attr.data-swiped]': '!!swipe()',
     '[attr.data-swipe-out]': 'swipeOut()',
     '[attr.data-swipe-direction]': 'swipeOutDirection()',
-    '[attr.data-expanded]': 'expanded() || (expandByDefault() && mounted())',
+    '[attr.data-expanded]': 'expanded() || (settings().expand && mounted())',
     '[class]': 'classes()',
     '[style]': 'styles()',
     '(pointerdown)': 'startSwipe($event)',
@@ -76,10 +71,11 @@ import {
     @let classnames = options().classes;
 
     @if (data.component) {
-      <ng-container
-        *ngComponentOutlet="data.component; inputs: data.componentProps" />
+      <ng-container *ngComponentOutlet="data.component; inputs: data.inputs" />
     } @else {
-      @if (data.closeButton ?? options().closeButton ?? closeButton()) {
+      @if (
+        data.closeButton ?? options().closeButton ?? settings().closeButton
+      ) {
         <button
           [attr.aria-label]="options().closeButtonAriaLabel ?? 'Close toast'"
           [attr.data-disabled]="loading()"
@@ -110,8 +106,7 @@ import {
       @if (type() !== 'default' || data.icon || data.promise) {
         <div data-icon [class]="cn(classnames?.icon, data.classes?.icon)">
           @if (data.icon) {
-            <ng-container
-              *ngComponentOutlet="data.icon; inputs: data.componentProps" />
+            <ng-container *ngComponentOutlet="data.icon" />
           } @else if (iconTemplate(); as template) {
             <ng-container [ngTemplateOutlet]="template" />
           } @else if (loading()) {
@@ -130,8 +125,7 @@ import {
             @if (typeof title === 'string') {
               {{ title }}
             } @else {
-              <ng-container
-                *ngComponentOutlet="title; inputs: data.componentProps" />
+              <ng-container *ngComponentOutlet="title; inputs: data.inputs" />
             }
           </div>
         }
@@ -149,8 +143,7 @@ import {
             @if (typeof description === 'string') {
               {{ description }}
             } @else {
-              <ng-container
-                *ngComponentOutlet="description; inputs: data.componentProps" />
+              <ng-container *ngComponentOutlet="description" />
             }
           </div>
         }
@@ -182,29 +175,23 @@ export class Toast implements ToastRef, OnDestroy {
 
   readonly toast = input.required<ActiveToast>();
   /** Options of the toaster, which those of the toast override. */
-  readonly options = input.required<ToastOptions>();
+  readonly settings = input.required<ToasterSettings>();
   readonly index = input.required<number>();
   readonly offset = input.required<number>();
   readonly stackSize = input.required<number>();
   readonly position = input.required<Position>();
-  readonly visibleToasts = input.required<number>();
-  readonly duration = input.required<number>();
   readonly expanded = input.required<boolean>();
-  readonly expandByDefault = input.required<boolean>();
   /** Whether the countdown to close the toast is paused. */
   readonly paused = input.required<boolean>();
-  readonly swipeDirections = input.required<SwipeDirection[] | undefined>();
-  readonly invert = input.required<boolean>();
-  readonly richColors = input.required<boolean>();
-  readonly closeButton = input.required<boolean>();
   readonly iconTemplates = input.required<ToastIconTemplates>();
 
   readonly heightChange = output<number>();
 
   protected readonly cn = cn;
+  protected readonly options = computed(() => this.settings().toastOptions);
   protected readonly mounted = signal(false);
   protected readonly visible = computed(
-    () => this.index() < this.visibleToasts()
+    () => this.index() < this.settings().visibleToasts
   );
   protected readonly removed = computed(() => this.toast().closing);
   protected readonly swiping = linkedSignal<boolean, boolean>({
@@ -225,7 +212,9 @@ export class Toast implements ToastRef, OnDestroy {
     return this.swipeOut() && swipe ? getSwipeDirection(swipe) : null;
   });
   private readonly allowedDirections = computed(
-    () => this.swipeDirections() ?? getDefaultSwipeDirections(this.position())
+    () =>
+      this.settings().swipeDirections ??
+      getDefaultSwipeDirections(this.position())
   );
   /** Offset of the toast, which does not change while it is closing. */
   private readonly currentOffset = linkedSignal<
@@ -275,7 +264,7 @@ export class Toast implements ToastRef, OnDestroy {
       '--toasts-before': `${this.index()}`,
       '--z-index': `${this.stackSize() - this.index()}`,
       '--offset': `${this.currentOffset()}px`,
-      '--initial-height': this.expandByDefault()
+      '--initial-height': this.settings().expand
         ? 'auto'
         : `${this.height()}px`,
       '--swipe-amount-x': swipe?.axis === 'x' ? `${swipe.amount}px` : null,
@@ -293,7 +282,7 @@ export class Toast implements ToastRef, OnDestroy {
     }
 
     const duration =
-      toast.duration ?? this.options().duration ?? this.duration();
+      toast.duration ?? this.options().duration ?? this.settings().duration;
     return duration === Number.POSITIVE_INFINITY ? null : duration;
   });
 

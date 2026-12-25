@@ -2,7 +2,7 @@ import { getOffsetStyles } from './offset';
 
 describe('getOffsetStyles', () => {
   it('should use the default offsets', () => {
-    expect(getOffsetStyles(null, undefined)).toEqual({
+    expect(getOffsetStyles(undefined, undefined)).toEqual({
       '--offset-top': '32px',
       '--offset-right': '32px',
       '--offset-bottom': '32px',

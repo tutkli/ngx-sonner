@@ -1,4 +1,4 @@
-import { TemplateRef, Type } from '@angular/core';
+import { InputSignalWithTransform, TemplateRef, Type } from '@angular/core';
 
 export type Expand<T> = T extends object
   ? T extends infer O
@@ -12,6 +12,32 @@ export type ToastTypes =
 export type PromiseT<Data = unknown> = Promise<Data> | (() => Promise<Data>);
 
 type ToastMessage = string | Type<unknown>;
+
+/** Types that a signal input returns and accepts. */
+type InputTypes<Member> =
+  Member extends InputSignalWithTransform<infer Value, infer WriteValue>
+    ? { value: Value; writeValue: WriteValue }
+    : never;
+
+type SignalInputKeys<Component> = {
+  [Key in keyof Component]: [InputTypes<Component[Key]>] extends [never]
+    ? never
+    : Key;
+}[keyof Component];
+
+/**
+ * Values for the signal inputs of a component. They are not checked if the
+ * component is not known or does not have signal inputs.
+ */
+export type ComponentInputs<Component> = [SignalInputKeys<Component>] extends [
+  never,
+]
+  ? Record<string, unknown>
+  : {
+      [Key in SignalInputKeys<Component>]?: InputTypes<
+        Component[Key]
+      >['writeValue'];
+    };
 
 /** Message of a settled promise with options for its toast. */
 export type PromiseResult = ExternalToast & { message: ToastMessage };
@@ -59,7 +85,10 @@ export type ToastT = {
    */
   icon?: Type<unknown>;
   component?: Type<unknown>;
-  componentProps?: Record<string, unknown>;
+  /**
+   * Inputs of the component rendered by `toast.custom()` or used as the title.
+   */
+  inputs?: Record<string, unknown>;
   /**
    * Dark toast in light mode and vice versa.
    *
@@ -171,99 +200,95 @@ export type Offset =
 
 export type Theme = 'light' | 'dark' | 'system';
 
-export type ExternalToast = Omit<ToastT, 'id' | 'type' | 'title'> & {
+export type ExternalToast<Component = unknown> = Omit<
+  ToastT,
+  'id' | 'type' | 'title' | 'inputs'
+> & {
   id?: number | string;
+  /**
+   * Inputs of the component rendered by `toast.custom()` or used as the title.
+   */
+  inputs?: ComponentInputs<Component>;
 };
 
-export type ToasterProps = {
+/** Default options of the toasters, set with `provideSonner`. */
+export type SonnerConfig = {
   /**
-   * Id of the toaster, which then only renders the toasts with that `toasterId`.
+   * Theme of the toasts, or `system` to follow the one of the system.
+   *
+   * @default 'light'
    */
-  id?: string;
+  theme?: Theme;
+
+  /**
+   * Place where the toasts are rendered.
+   *
+   * @default 'bottom-right'
+   */
+  position?: Position;
+
+  /**
+   * Whether the toasts are always expanded, instead of on hover.
+   *
+   * @default false
+   */
+  expand?: boolean;
+
+  /**
+   * Makes the colors of the toasts more vivid, depending on their type.
+   *
+   * @default false
+   */
+  richColors?: boolean;
+
+  /**
+   * Adds a close button to all the toasts.
+   *
+   * @default false
+   */
+  closeButton?: boolean;
 
   /**
    * Dark toasts in light mode and vice versa.
    *
    * @default false
    */
-  invert: boolean;
+  invert?: boolean;
 
   /**
-   * Toast's theme, either `light`, `dark`, or `system`
-   *
-   * @default 'light'
-   */
-  theme: 'light' | 'dark' | 'system';
-
-  /**
-   * Place where the toasts will be rendered
-   *
-   * @default 'bottom-right'
-   */
-  position: Position;
-
-  /**
-   * Keyboard shortcut that will move focus to the toaster area.
-   *
-   * @default '⌥/alt + T'
-   */
-  hotkey: string[];
-
-  /**
-   * Makes error and success state more colorful
-   *
-   * @default false
-   */
-  richColors: boolean;
-
-  /**
-   * Toasts will be expanded by default
-   *
-   * @default false
-   */
-  expand: boolean;
-
-  /**
-   * The duration of the toast in milliseconds.
+   * Time in milliseconds until the toasts close.
    *
    * @default 4000
    */
-  duration: number;
+  duration?: number;
 
   /**
-   * Amount of visible toasts
+   * Number of toasts that are visible at once.
    *
    * @default 3
    */
-  visibleToasts: number;
+  visibleToasts?: number;
 
   /**
-   * Adds a close button to all toasts, shows on hover
+   * Gap in pixels between the toasts when they are expanded.
    *
-   * @default false
+   * @default 14
    */
-  closeButton: boolean;
+  gap?: number;
 
   /**
-   * These will act as default options for all toasts.
-   *
-   * @default {}
-   */
-  toastOptions: ToastOptions;
-
-  /**
-   * Offset from the edges of the screen.
+   * Distance to the edges of the screen.
    *
    * @default '32px'
    */
-  offset: Offset | null;
+  offset?: Offset;
 
   /**
-   * Offset from the edges of the screen when it is 600px wide or less.
+   * Distance to the edges of the screen when it is 600px wide or less.
    *
    * @default '16px'
    */
-  mobileOffset: Offset | null;
+  mobileOffset?: Offset;
 
   /**
    * Directions in which the toasts can be swiped to dismiss them.
@@ -273,16 +298,24 @@ export type ToasterProps = {
   swipeDirections?: SwipeDirection[];
 
   /**
-   * Directionality of toast's text
+   * Keyboard shortcut that moves the focus to the toasts. An empty array
+   * disables it.
    *
-   * @default 'ltr'
+   * @default ['altKey', 'KeyT']
    */
-  dir: 'ltr' | 'rtl' | 'auto';
+  hotKey?: string[];
+
+  /**
+   * Direction of the text of the toasts, or `auto` to follow the document.
+   *
+   * @default 'auto'
+   */
+  dir?: 'ltr' | 'rtl' | 'auto';
 
   /**
    * Accessible label of the region that contains the toasts.
    *
-   * @default 'Notifications' followed by the hotkey
+   * @default 'Notifications' followed by the shortcut
    */
   containerAriaLabel?: string;
 
@@ -291,21 +324,10 @@ export type ToasterProps = {
    *
    * @default true
    */
-  appendToBody: boolean;
+  appendToBody?: boolean;
 
-  /**
-   * Gap between toasts when expanded, in pixels.
-   *
-   * @default 14
-   */
-  gap: number;
-
-  /**
-   * Changes the default loading icon
-   *
-   * @default -
-   */
-  loadingIcon: TemplateRef<unknown>;
+  /** Options for all the toasts, which those of each toast override. */
+  toastOptions?: ToastOptions;
 };
 
 export type ToastOptions = {

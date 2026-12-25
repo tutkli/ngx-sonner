@@ -11,7 +11,7 @@ import {
   moveMouse,
 } from '../testing/pointer';
 import { render, sleep } from '../testing/render';
-import { ToasterHost, ToasterHostInputs } from '../testing/toaster-host';
+import { renderToaster, ToasterHostOptions } from '../testing/toaster-host';
 import { toastState } from './state';
 
 const LONG_TEXT = 'A long description that takes several lines. '.repeat(8);
@@ -50,10 +50,8 @@ class GrowingContent {
   protected readonly height = contentHeight;
 }
 
-function setup(inputs: Partial<ToasterHostInputs> = {}) {
-  return render(ToasterHost, {
-    inputs: { callback: () => undefined, duration: Infinity, ...inputs },
-  });
+function setup(options: ToasterHostOptions = {}) {
+  return renderToaster({ duration: Infinity, ...options });
 }
 
 function findToast(text: string) {

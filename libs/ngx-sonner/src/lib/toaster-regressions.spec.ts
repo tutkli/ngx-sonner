@@ -9,7 +9,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { NgxSonnerToaster, toast, ToastRef } from 'ngx-sonner';
 import { render, sleep } from '../testing/render';
-import { ToasterHost, ToasterHostInputs } from '../testing/toaster-host';
+import { renderToaster as setup } from '../testing/toaster-host';
 import { toastState } from './state';
 
 @Component({
@@ -45,11 +45,8 @@ class ToastRefContent {
   selector: 'ngx-sonner-several-toasters-test',
   imports: [NgxSonnerToaster],
   template: `
-    <ngx-sonner-toaster containerAriaLabel="main" />
-    <ngx-sonner-toaster
-      id="side"
-      position="top-left"
-      containerAriaLabel="side" />
+    <ngx-sonner-toaster class="main" />
+    <ngx-sonner-toaster id="side" class="side" position="top-left" />
   `,
 })
 class SeveralToastersHost {}
@@ -64,12 +61,6 @@ class SeveralToastersHost {}
   `,
 })
 class StyledToasterHost {}
-
-function setup(inputs: Partial<ToasterHostInputs> = {}) {
-  return render(ToasterHost, {
-    inputs: { callback: () => undefined, ...inputs },
-  });
-}
 
 function getToast(container: Element, text: string) {
   const element = Array.from(
@@ -493,8 +484,8 @@ describe('Toaster regressions', () => {
       toast('Side', { toasterId: 'side' });
       await sleep(50);
 
-      expect(query('[aria-label="main"]')?.textContent.trim()).toBe('Main');
-      expect(query('[aria-label="side"]')?.textContent.trim()).toBe('Side');
+      expect(query('ol.main')?.textContent.trim()).toBe('Main');
+      expect(query('ol.side')?.textContent.trim()).toBe('Side');
     });
 
     it('should render the toasts in the body', async () => {
@@ -633,7 +624,7 @@ describe('Toaster regressions', () => {
       toast('Other', { duration: Infinity });
       toast.custom(ToastRefContent, {
         id: 'custom',
-        componentProps: { onRevert },
+        inputs: { onRevert },
         onDismiss,
       });
       await sleep(50);
