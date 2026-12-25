@@ -262,6 +262,6 @@ describe('Toaster', () => {
       callback: toast => toast.success('Hello world'),
     });
     await trigger();
-    expect(query('[data-icon] svg.lucide-badge-check')).not.toBeNull();
+    expect(query('[data-icon] .custom-success')).not.toBeNull();
   });
 });

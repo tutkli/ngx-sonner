@@ -1,5 +1,3 @@
-import { ToastClassnames } from '../types';
-
 // Visible toasts amount
 export const VISIBLE_TOASTS_AMOUNT = 3;
 
@@ -20,20 +18,3 @@ export const SWIPE_THRESHOLD = 20;
 
 // Equal to exit animation duration
 export const TIME_BEFORE_UNMOUNT = 200;
-
-export const defaultClasses: ToastClassnames = {
-  toast: '',
-  title: '',
-  description: '',
-  loader: '',
-  closeButton: '',
-  cancelButton: '',
-  actionButton: '',
-  action: '',
-  warning: '',
-  error: '',
-  success: '',
-  default: '',
-  info: '',
-  loading: '',
-};

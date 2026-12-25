@@ -267,6 +267,55 @@ describe('Toaster regressions', () => {
       expect(style.opacity).toBe('0.5');
     });
 
+    it('should apply the button styles, giving priority to the toast', async () => {
+      const { container } = await setup({
+        toastOptions: {
+          actionButtonStyle: 'color: red',
+          cancelButtonStyle: 'color: red',
+        },
+      });
+
+      toast('Styled', {
+        action: { label: 'Action', onClick: () => undefined },
+        cancel: { label: 'Cancel' },
+        actionButtonStyle: 'color: blue',
+      });
+      await sleep(50);
+
+      const element = getToast(container, 'Styled');
+      const colorOf = (selector: string) =>
+        element.querySelector<HTMLElement>(selector)?.style.color;
+      expect(colorOf('[data-button]:not([data-cancel])')).toBe('blue');
+      expect(colorOf('[data-cancel]')).toBe('red');
+    });
+
+    it('should render the default icons', async () => {
+      const { container } = await render(NgxSonnerToaster);
+
+      toast.success('With icon');
+      toast.loading('With loader');
+      toast('Without icon');
+      await sleep(50);
+
+      expect(
+        getToast(container, 'With icon').querySelector('[data-icon] svg')
+      ).not.toBeNull();
+      expect(
+        getToast(container, 'With loader').querySelector('.sonner-spinner')
+      ).not.toBeNull();
+      expect(
+        getToast(container, 'Without icon').querySelector('[data-icon]')
+      ).toBeNull();
+    });
+
+    it('should render the toasts as children of the list', async () => {
+      const { query } = await setup();
+      toast('Hello');
+      await sleep(50);
+
+      expect(query('ol > li[data-sonner-toast]')).not.toBeNull();
+    });
+
     it('should use containerAriaLabel as the region label', async () => {
       const { query } = await setup({ containerAriaLabel: 'Avisos' });
       toast('Hello');

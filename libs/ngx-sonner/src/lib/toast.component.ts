@@ -6,66 +6,71 @@ import {
   computed,
   effect,
   ElementRef,
+  inject,
   input,
   OnDestroy,
   output,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
+import { IconComponent } from './icon.component';
 import { cn } from './internal/cn';
-import {
-  defaultClasses,
-  SWIPE_THRESHOLD,
-  TIME_BEFORE_UNMOUNT,
-  TOAST_LIFETIME,
-} from './internal/constants';
+import { SWIPE_THRESHOLD, TIME_BEFORE_UNMOUNT } from './internal/constants';
 import { ToastTimer } from './internal/toast-timer';
-import { AsComponentPipe } from './pipes/as-component.pipe';
-import { IsStringPipe } from './pipes/is-string.pipe';
+import { LoaderComponent } from './loader.component';
 import { toastState } from './state';
-import { ToastClassnames, ToastIconTemplates, ToastProps } from './types';
+import { Position, ToastIconTemplates, ToastOptions, ToastT } from './types';
 
 @Component({
-  selector: 'ngx-sonner-toast',
-  imports: [NgComponentOutlet, NgTemplateOutlet, IsStringPipe, AsComponentPipe],
+  selector: 'li[ngx-sonner-toast]',
+  imports: [
+    NgComponentOutlet,
+    NgTemplateOutlet,
+    IconComponent,
+    LoaderComponent,
+  ],
+  host: {
+    'data-sonner-toast': '',
+    role: 'status',
+    tabindex: '0',
+    'aria-atomic': 'true',
+    '[attr.aria-live]': "toast().important ? 'assertive' : 'polite'",
+    '[attr.data-styled]': 'styled()',
+    '[attr.data-mounted]': 'mounted()',
+    '[attr.data-promise]': '!!toast().promise',
+    '[attr.data-removed]': 'removed()',
+    '[attr.data-visible]': 'index() < visibleToasts()',
+    '[attr.data-y-position]': 'coords()[0]',
+    '[attr.data-x-position]': 'coords()[1]',
+    '[attr.data-index]': 'index()',
+    '[attr.data-front]': 'index() === 0',
+    '[attr.data-swiping]': 'swiping()',
+    '[attr.data-dismissible]': 'toast().dismissible',
+    '[attr.data-type]': 'type()',
+    '[attr.data-invert]': 'toast().invert ?? invert()',
+    '[attr.data-swipe-out]': 'swipeOut()',
+    '[attr.data-expanded]': 'expanded() || (expandByDefault() && mounted())',
+    '[class]': 'classes()',
+    '[style]': 'styles()',
+    '(pointerdown)': 'onPointerDown($event)',
+    '(pointerup)': 'onPointerUp()',
+    '(pointermove)': 'onPointerMove($event)',
+  },
   template: `
-    <li
-      #toastRef
-      data-sonner-toast
-      [attr.aria-live]="toast().important ? 'assertive' : 'polite'"
-      aria-atomic="true"
-      role="status"
-      tabindex="0"
-      [class]="toastClasses()"
-      [attr.data-styled]="
-        !(toast().component || toast().unstyled || unstyled())
-      "
-      [attr.data-mounted]="mounted()"
-      [attr.data-promise]="!!toast().promise"
-      [attr.data-removed]="removed()"
-      [attr.data-visible]="isVisible()"
-      [attr.data-y-position]="coords()[0]"
-      [attr.data-x-position]="coords()[1]"
-      [attr.data-index]="index()"
-      [attr.data-front]="isFront()"
-      [attr.data-swiping]="swiping()"
-      [attr.data-dismissible]="toast().dismissible"
-      [attr.data-type]="toastType()"
-      [attr.data-invert]="invert()"
-      [attr.data-swipe-out]="swipeOut()"
-      [attr.data-expanded]="expanded() || (expandByDefault() && mounted())"
-      [style]="toastStyle()"
-      (pointerdown)="onPointerDown($event)"
-      (pointerup)="onPointerUp()"
-      (pointermove)="onPointerMove($event)">
-      @if (closeButton() && !toast().component) {
+    @let data = toast();
+    @let classnames = options().classes;
+
+    @if (data.component) {
+      <ng-container
+        *ngComponentOutlet="data.component; inputs: data.componentProps" />
+    } @else {
+      @if (data.closeButton ?? closeButton()) {
         <button
           aria-label="Close toast"
-          [attr.data-disabled]="disabled()"
+          [attr.data-disabled]="loading()"
           data-close-button
           (click)="onCloseButtonClick()"
-          [class]="cn(classes().closeButton, toast().classes?.closeButton)">
+          [class]="cn(classnames?.closeButton, data.classes?.closeButton)">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="12"
@@ -82,216 +87,167 @@ import { ToastClassnames, ToastIconTemplates, ToastProps } from './types';
         </button>
       }
 
-      @if (toast().component) {
-        <ng-container
-          *ngComponentOutlet="
-            toast().component | asComponent;
-            inputs: toast().componentProps
-          " />
-      } @else {
-        @if (toastType() !== 'default' || toast().icon || toast().promise) {
-          <div data-icon>
-            @if (toastType() === 'loading' && !toast().icon) {
-              @if (iconTemplates().loading; as template) {
-                <ng-container [ngTemplateOutlet]="template" />
-              } @else {
-                <ng-content select="[loading-icon]" />
-              }
-            }
-            @if (toast().icon) {
-              <ng-container
-                *ngComponentOutlet="
-                  toast().icon | asComponent;
-                  inputs: toast().componentProps
-                " />
+      @if (type() !== 'default' || data.icon || data.promise) {
+        <div data-icon>
+          @if (data.icon) {
+            <ng-container
+              *ngComponentOutlet="data.icon; inputs: data.componentProps" />
+          } @else if (iconTemplate(); as template) {
+            <ng-container [ngTemplateOutlet]="template" />
+          } @else if (loading()) {
+            <ngx-sonner-loader />
+          } @else {
+            <ngx-sonner-icon [type]="type()" />
+          }
+        </div>
+      }
+      <div data-content>
+        @if (data.title; as title) {
+          <div data-title [class]="cn(classnames?.title, data.classes?.title)">
+            @if (typeof title === 'string') {
+              {{ title }}
             } @else {
-              @switch (toastType()) {
-                @case ('success') {
-                  @if (iconTemplates().success; as template) {
-                    <ng-container [ngTemplateOutlet]="template" />
-                  } @else {
-                    <ng-content select="[success-icon]" />
-                  }
-                }
-                @case ('error') {
-                  @if (iconTemplates().error; as template) {
-                    <ng-container [ngTemplateOutlet]="template" />
-                  } @else {
-                    <ng-content select="[error-icon]" />
-                  }
-                }
-                @case ('warning') {
-                  @if (iconTemplates().warning; as template) {
-                    <ng-container [ngTemplateOutlet]="template" />
-                  } @else {
-                    <ng-content select="[warning-icon]" />
-                  }
-                }
-                @case ('info') {
-                  @if (iconTemplates().info; as template) {
-                    <ng-container [ngTemplateOutlet]="template" />
-                  } @else {
-                    <ng-content select="[info-icon]" />
-                  }
-                }
-              }
+              <ng-container
+                *ngComponentOutlet="title; inputs: data.componentProps" />
             }
           </div>
         }
-        <div data-content>
-          @if (toast().title; as title) {
-            <div
-              data-title
-              [class]="cn(classes().title, toast().classes?.title)">
-              @if (title | isString) {
-                {{ toast().title }}
-              } @else {
-                <ng-container
-                  *ngComponentOutlet="
-                    title | asComponent;
-                    inputs: toast().componentProps
-                  " />
-              }
-            </div>
-          }
-          @if (toast().description; as description) {
-            <div
-              data-description
-              [class]="
-                cn(
-                  descriptionClass(),
-                  toastDescriptionClass(),
-                  classes().description,
-                  toast().classes?.description
-                )
-              ">
-              @if (description | isString) {
-                {{ toast().description }}
-              } @else {
-                <ng-container
-                  *ngComponentOutlet="
-                    description | asComponent;
-                    inputs: toast().componentProps
-                  " />
-              }
-            </div>
-          }
-        </div>
-        @if (toast().cancel; as cancel) {
-          <button
-            data-button
-            data-cancel
-            [style]="cancelButtonStyle() ?? toast().cancelButtonStyle"
-            [class]="cn(classes().cancelButton, toast().classes?.cancelButton)"
-            (click)="onCancelClick($event)">
-            {{ cancel.label }}
-          </button>
+        @if (data.description; as description) {
+          <div
+            data-description
+            [class]="
+              cn(
+                options().descriptionClass,
+                data.descriptionClass,
+                classnames?.description,
+                data.classes?.description
+              )
+            ">
+            @if (typeof description === 'string') {
+              {{ description }}
+            } @else {
+              <ng-container
+                *ngComponentOutlet="description; inputs: data.componentProps" />
+            }
+          </div>
         }
-        @if (toast().action; as action) {
-          <button
-            data-button
-            [style]="actionButtonStyle() ?? toast().actionButtonStyle"
-            [class]="cn(classes().actionButton, toast().classes?.actionButton)"
-            (click)="onActionClick($event)">
-            {{ action.label }}
-          </button>
-        }
+      </div>
+      @if (data.cancel; as cancel) {
+        <button
+          data-button
+          data-cancel
+          [style]="data.cancelButtonStyle ?? options().cancelButtonStyle"
+          [class]="cn(classnames?.cancelButton, data.classes?.cancelButton)"
+          (click)="onCancelClick($event)">
+          {{ cancel.label }}
+        </button>
       }
-    </li>
+      @if (data.action; as action) {
+        <button
+          data-button
+          [style]="data.actionButtonStyle ?? options().actionButtonStyle"
+          [class]="cn(classnames?.actionButton, data.classes?.actionButton)"
+          (click)="onActionClick($event)">
+          {{ action.label }}
+        </button>
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToastComponent implements OnDestroy {
-  protected readonly cn = cn;
-
-  toast = input.required<ToastProps['toast']>();
-  index = input.required<ToastProps['index']>();
-  offset = input.required<ToastProps['offset']>();
-  stackSize = input.required<ToastProps['stackSize']>();
-  expanded = input.required<ToastProps['expanded']>();
-  _invert = input.required<ToastProps['invert']>({ alias: 'invert' });
-  position = input.required<ToastProps['position']>();
-  visibleToasts = input.required<ToastProps['visibleToasts']>();
-  expandByDefault = input.required<ToastProps['expandByDefault']>();
-  _closeButton = input.required<ToastProps['closeButton']>({
-    alias: 'closeButton',
-  });
-  interacting = input.required<ToastProps['interacting']>();
-  cancelButtonStyle = input<ToastProps['cancelButtonStyle']>();
-  actionButtonStyle = input<ToastProps['actionButtonStyle']>();
-  duration = input<ToastProps['duration']>(TOAST_LIFETIME);
-  descriptionClass = input<ToastProps['descriptionClass']>('');
-  _classes = input<ToastProps['classes']>({}, { alias: 'classes' });
-  unstyled = input<ToastProps['unstyled']>(false);
-  _class = input('', { alias: 'class' });
-  _style = input<Record<string, unknown>>({}, { alias: 'style' });
-  iconTemplates = input<ToastIconTemplates>({});
+  toast = input.required<ToastT>();
+  /** Options of the toaster, which those of the toast override. */
+  options = input.required<ToastOptions>();
+  index = input.required<number>();
+  offset = input.required<number>();
+  stackSize = input.required<number>();
+  position = input.required<Position>();
+  visibleToasts = input.required<number>();
+  duration = input.required<number>();
+  expanded = input.required<boolean>();
+  expandByDefault = input.required<boolean>();
+  interacting = input.required<boolean>();
+  invert = input.required<boolean>();
+  closeButton = input.required<boolean>();
+  iconTemplates = input.required<ToastIconTemplates>();
 
   heightChange = output<number>();
   /** Emits when the exit animation starts. */
   closing = output<void>();
 
-  mounted = signal(false);
-  removed = signal(false);
-  swiping = signal(false);
-  swipeOut = signal(false);
-  offsetBeforeRemove = signal(0);
-  height = signal(0);
+  protected readonly cn = cn;
+  protected readonly mounted = signal(false);
+  protected readonly removed = signal(false);
+  protected readonly swiping = signal(false);
+  protected readonly swipeOut = signal(false);
+  private readonly swipeAmount = signal<number | null>(null);
+  private readonly offsetBeforeRemove = signal(0);
+  private readonly height = signal(0);
 
-  toastRef = viewChild.required<ElementRef<HTMLLIElement>>('toastRef');
+  protected readonly type = computed(() => this.toast().type ?? 'default');
+  protected readonly loading = computed(() => this.type() === 'loading');
+  protected readonly coords = computed(() => this.position().split('-'));
+  protected readonly styled = computed(
+    () =>
+      !(
+        this.toast().component ||
+        this.toast().unstyled ||
+        this.options().unstyled
+      )
+  );
+  protected readonly iconTemplate = computed(() => {
+    const type = this.type();
+    return type === 'default' || type === 'action'
+      ? undefined
+      : this.iconTemplates()[type];
+  });
 
-  classes = computed<ToastClassnames>(() => ({
-    ...defaultClasses,
-    ...this._classes(),
-  }));
+  protected readonly classes = computed(() => {
+    const toast = this.toast();
+    const options = this.options();
+    return cn(
+      options.class,
+      toast.class,
+      options.classes?.toast,
+      toast.classes?.toast,
+      options.classes?.[this.type()],
+      toast.classes?.[this.type()]
+    );
+  });
+  protected readonly styles = computed(() => {
+    const offset = this.removed() ? this.offsetBeforeRemove() : this.offset();
+    const swipeAmount = this.swipeAmount();
+    return {
+      '--index': `${this.index()}`,
+      '--toasts-before': `${this.index()}`,
+      '--z-index': `${this.stackSize() - this.index()}`,
+      '--offset': `${offset}px`,
+      '--initial-height': this.expandByDefault()
+        ? 'auto'
+        : `${this.height()}px`,
+      '--swipe-amount': swipeAmount === null ? null : `${swipeAmount}px`,
+      ...this.options().style,
+      ...this.toast().style,
+    };
+  });
 
-  isFront = computed(() => this.index() === 0);
-  isVisible = computed(() => this.index() + 1 <= this.visibleToasts());
-  toastType = computed(() => this.toast().type ?? 'default');
-  toastClass = computed(() => this.toast().class ?? '');
-  toastPosition = computed(() => this.toast().position ?? this.position());
-  toastDescriptionClass = computed(() => this.toast().descriptionClass ?? '');
+  /** Milliseconds until the toast closes, or `null` if it stays open. */
+  private readonly autoCloseDuration = computed(() => {
+    const toast = this.toast();
+    if (toast.promise && this.loading()) return null;
 
-  pointerStartRef: { x: number; y: number } | null = null;
+    const duration =
+      toast.duration ?? this.options().duration ?? this.duration();
+    return duration === Number.POSITIVE_INFINITY ? null : duration;
+  });
 
-  coords = computed(() => this.toastPosition().split('-'));
-  invert = computed(() => this.toast().invert ?? this._invert());
-  closeButton = computed(() => this.toast().closeButton ?? this._closeButton());
-  disabled = computed(() => this.toastType() === 'loading');
-
+  private readonly element: HTMLElement = inject(ElementRef).nativeElement;
   private readonly timer = new ToastTimer(() => {
     this.toast().onAutoClose?.(this.toast());
     this.deleteToast();
   });
-
-  /** Milliseconds until the toast closes, or `null` if it stays open. */
-  autoCloseDuration = computed(() => {
-    const toast = this.toast();
-    if (toast.promise && this.toastType() === 'loading') return null;
-
-    const duration = toast.duration ?? this.duration() ?? TOAST_LIFETIME;
-    return duration === Number.POSITIVE_INFINITY ? null : duration;
-  });
-
-  toastClasses = computed(() =>
-    cn(
-      this._class(),
-      this.toastClass(),
-      this.classes().toast,
-      this.toast().classes?.toast,
-      this.classes()[this.toastType()],
-      this.toast().classes?.[this.toastType()]
-    )
-  );
-  toastStyle = computed(() => ({
-    '--index': `${this.index()}`,
-    '--toasts-before': `${this.index()}`,
-    '--z-index': `${this.stackSize() - this.index()}`,
-    '--offset': `${this.removed() ? this.offsetBeforeRemove() : this.offset()}px`,
-    '--initial-height': this.expandByDefault() ? 'auto' : `${this.height()}px`,
-    ...this._style(),
-    ...this.toast().style,
-  }));
+  private pointerStart: { x: number; y: number } | null = null;
 
   constructor() {
     effect(() => {
@@ -328,7 +284,7 @@ export class ToastComponent implements OnDestroy {
     this.timer.stop();
   }
 
-  deleteToast() {
+  private deleteToast() {
     if (this.removed()) return;
 
     this.timer.stop();
@@ -342,19 +298,19 @@ export class ToastComponent implements OnDestroy {
 
   /** Measures the content, whose height is fixed by the styles once mounted. */
   private measure() {
-    const element = this.toastRef().nativeElement;
-    const { height } = element.style;
-    element.style.height = 'auto';
-    const measured = element.offsetHeight;
-    element.style.height = height;
+    const { style } = this.element;
+    const { height } = style;
+    style.height = 'auto';
+    const measured = this.element.offsetHeight;
+    style.height = height;
 
     if (this.mounted() && measured === this.height()) return;
     this.height.set(measured);
     this.heightChange.emit(measured);
   }
 
-  onPointerDown(event: PointerEvent) {
-    if (this.disabled() || !this.toast().dismissible) return;
+  protected onPointerDown(event: PointerEvent) {
+    if (this.loading() || !this.toast().dismissible) return;
 
     this.offsetBeforeRemove.set(this.offset());
     const target = event.target as HTMLElement;
@@ -364,21 +320,15 @@ export class ToastComponent implements OnDestroy {
       return;
     }
     this.swiping.set(true);
-    this.pointerStartRef = { x: event.clientX, y: event.clientY };
+    this.pointerStart = { x: event.clientX, y: event.clientY };
   }
 
-  onPointerUp() {
+  protected onPointerUp() {
     if (this.swipeOut() || !this.toast().dismissible) return;
 
-    this.pointerStartRef = null;
-    const swipeAmount = Number(
-      this.toastRef()
-        .nativeElement.style.getPropertyValue('--swipe-amount')
-        .replace('px', '') || 0
-    );
-
+    this.pointerStart = null;
     // Remove only if threshold is met
-    if (Math.abs(swipeAmount) >= SWIPE_THRESHOLD) {
+    if (Math.abs(this.swipeAmount() ?? 0) >= SWIPE_THRESHOLD) {
       this.offsetBeforeRemove.set(this.offset());
       this.toast().onDismiss?.(this.toast());
       this.deleteToast();
@@ -386,15 +336,15 @@ export class ToastComponent implements OnDestroy {
       return;
     }
 
-    this.toastRef().nativeElement.style.setProperty('--swipe-amount', '0px');
+    this.swipeAmount.set(0);
     this.swiping.set(false);
   }
 
-  onPointerMove(event: PointerEvent) {
-    if (!this.pointerStartRef || !this.toast().dismissible) return;
+  protected onPointerMove(event: PointerEvent) {
+    if (!this.pointerStart || !this.toast().dismissible) return;
 
-    const yPosition = event.clientY - this.pointerStartRef.y;
-    const xPosition = event.clientX - this.pointerStartRef.x;
+    const yPosition = event.clientY - this.pointerStart.y;
+    const xPosition = event.clientX - this.pointerStart.x;
 
     const clamp = this.coords()[0] === 'top' ? Math.min : Math.max;
     const clampedY = clamp(0, yPosition);
@@ -402,24 +352,21 @@ export class ToastComponent implements OnDestroy {
     const isAllowedToSwipe = Math.abs(clampedY) > swipeStartThreshold;
 
     if (isAllowedToSwipe) {
-      this.toastRef().nativeElement.style.setProperty(
-        '--swipe-amount',
-        `${yPosition}px`
-      );
+      this.swipeAmount.set(yPosition);
     } else if (Math.abs(xPosition) > swipeStartThreshold) {
       // User is swiping in wrong direction, so we disable swipe gesture
       // for the current pointer down interaction
-      this.pointerStartRef = null;
+      this.pointerStart = null;
     }
   }
 
-  onCloseButtonClick() {
-    if (this.disabled() || !this.toast().dismissible) return;
+  protected onCloseButtonClick() {
+    if (this.loading() || !this.toast().dismissible) return;
     this.deleteToast();
     this.toast().onDismiss?.(this.toast());
   }
 
-  onCancelClick(event: MouseEvent) {
+  protected onCancelClick(event: MouseEvent) {
     const toast = this.toast();
     if (!toast.dismissible) return;
     toast.cancel?.onClick?.(event);
@@ -427,7 +374,7 @@ export class ToastComponent implements OnDestroy {
     this.deleteToast();
   }
 
-  onActionClick(event: MouseEvent) {
+  protected onActionClick(event: MouseEvent) {
     const toast = this.toast();
     toast.action?.onClick(event);
     if (event.defaultPrevented) return;
