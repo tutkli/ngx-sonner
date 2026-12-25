@@ -172,7 +172,7 @@ export class CodeBlockComponent {
   }
 
   onCopy() {
-    this.clipboard.copy('npm install ngx-sonner');
+    this.clipboard.copy(this.code());
     this.copying.set(true);
     setTimeout(() => {
       this.copying.set(false);

@@ -74,12 +74,13 @@ export class AppComponent {
   - [Custom offset](#custom-offset)
   - [Duration](#duration)
   - [Keyboard focus](#keyboard-focus)
+  - [Accessible label](#accessible-label)
 - [Styling](#styling)
   - [TailwindCSS](#tailwind-css)
 
 ## toast()
 
-Use it to render a toast. You can call it from anywhere, even outside of React.
+Use it to render a toast. You can call it from anywhere, even outside of an injection context.
 
 ### Creating toasts
 
@@ -149,6 +150,7 @@ toast('My action toast', {
 #### Cancel
 
 Renders a secondary button, clicking it will close the toast and run the callback passed via `onClick`.
+You can prevent the toast from closing by calling `event.preventDefault()` in the onClick callback.
 
 ```ts
 toast('My cancel toast', {
@@ -311,17 +313,19 @@ Toasts can also be expanded by default through the `expand` prop. You can also c
 
 ### Custom icons
 
-You can change the default icons by providing your icons inside the toaster component.
+You can change the default icons by providing a template for each of them inside the toaster component.
 
 ```html
 <ngx-sonner-toaster>
-  <custom-loading-icon loading-icon/>
-  <custom-success-icon success-icon />
-  <custom-error-icon error-icon />
-  <custom-info-icon info-icon />
-  <custom-warning-icon warning-icon />
+  <ng-template #loadingIcon><custom-loading-icon /></ng-template>
+  <ng-template #successIcon><custom-success-icon /></ng-template>
+  <ng-template #errorIcon><custom-error-icon /></ng-template>
+  <ng-template #infoIcon><custom-info-icon /></ng-template>
+  <ng-template #warningIcon><custom-warning-icon /></ng-template>
 </ngx-sonner-toaster>
 ```
+
+> The `loading-icon`, `success-icon`, `error-icon`, `info-icon` and `warning-icon` attributes are deprecated. An icon provided that way is only visible in one toast at a time.
 
 ### Close button
 
@@ -374,6 +378,14 @@ You can focus on the toast area by pressing ⌥/alt + T. You can override it by 
 <ngx-sonner-toaster [hotKey]="['KeyC']" />
 ```
 
+### Accessible label
+
+The region that contains the toasts is labelled `Notifications` followed by the keyboard shortcut. Use `containerAriaLabel` to replace the whole label, for example to translate it.
+
+```html
+<ngx-sonner-toaster containerAriaLabel="Avisos (Alt + T)" />
+```
+
 ## Styling
 
 Styling can be done globally via `toastOptions`, this way every toast will have the same styling.
@@ -382,7 +394,7 @@ Styling can be done globally via `toastOptions`, this way every toast will have 
 <ngx-sonner-toaster
   [toastOptions]="{
 		style: { background: 'red' },
-    className: 'my-toast',
+    class: 'my-toast',
 	}"
 />
 ```
@@ -391,7 +403,7 @@ You can also use the same props when calling `toast` to style a specific toast.
 
 ```ts
 toast('Event has been created', {
-  style: 'background: red;',
+  style: { background: 'red' },
   class: 'my-toast',
   descriptionClass: 'my-toast-description'
 });

@@ -12,6 +12,8 @@ export const mediaQueryState = {
   matches: false,
 };
 
+Element.prototype.setPointerCapture = jest.fn();
+
 const listeners: ((event: unknown) => void)[] = [];
 
 Object.defineProperty(window, 'matchMedia', {

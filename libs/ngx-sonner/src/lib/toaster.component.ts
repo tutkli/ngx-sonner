@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  contentChild,
   ElementRef,
   inject,
   input,
@@ -12,6 +13,7 @@ import {
   OnDestroy,
   PLATFORM_ID,
   signal,
+  TemplateRef,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
@@ -27,15 +29,23 @@ import { LoaderComponent } from './loader.component';
 import { ToastFilterPipe } from './pipes/toast-filter.pipe';
 import { toastState } from './state';
 import { ToastComponent } from './toast.component';
-import { Position, Theme, ToasterProps } from './types';
+import {
+  Position,
+  Theme,
+  ToasterProps,
+  ToastIconTemplates,
+  ToastT,
+} from './types';
 
 @Component({
   selector: 'ngx-sonner-toaster',
   imports: [ToastComponent, ToastFilterPipe, IconComponent, LoaderComponent],
   template: `
-    @if (toasts().length > 0) {
+    @if (isBrowser && toasts().length > 0) {
       <section
-        [attr.aria-label]="'Notifications ' + hotKeyLabel()"
+        [attr.aria-label]="
+          containerAriaLabel() ?? 'Notifications ' + hotKeyLabel()
+        "
         [tabIndex]="-1">
         @for (pos of possiblePositions(); track pos) {
           <ol
@@ -55,6 +65,7 @@ import { Position, Theme, ToasterProps } from './types';
             (mouseleave)="handleMouseLeave()"
             (pointerdown)="handlePointerDown($event)"
             (pointerup)="interacting.set(false)"
+            [style.--front-toast-height]="frontToastHeights().get(pos)"
             [style]="toasterStyles()">
             @for (
               toast of toasts() | toastFilter: $index : pos;
@@ -72,6 +83,8 @@ import { Position, Theme, ToasterProps } from './types';
                 [expanded]="expanded()"
                 [actionButtonStyle]="toastOptions().actionButtonStyle"
                 [cancelButtonStyle]="toastOptions().cancelButtonStyle"
+                [style]="toastOptions().style ?? {}"
+                [iconTemplates]="iconTemplates()"
                 [class]="toastOptions().class ?? ''"
                 [descriptionClass]="toastOptions().descriptionClass ?? ''"
                 [classes]="toastOptions().classes ?? {}"
@@ -105,7 +118,7 @@ import { Position, Theme, ToasterProps } from './types';
 })
 // eslint-disable-next-line @angular-eslint/component-class-suffix
 export class NgxSonnerToaster implements OnDestroy {
-  private readonly platformId = inject(PLATFORM_ID);
+  protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   toasts = toastState.toasts;
   heights = toastState.heights;
@@ -136,6 +149,7 @@ export class NgxSonnerToaster implements OnDestroy {
   toastOptions = input<ToasterProps['toastOptions']>({});
   offset = input<ToasterProps['offset']>(null);
   dir = input<ToasterProps['dir']>(this.getDocumentDirection());
+  containerAriaLabel = input<ToasterProps['containerAriaLabel']>();
   _class = input('', { alias: 'class' });
   _style = input<Record<string, string>>({}, { alias: 'style' });
 
@@ -153,15 +167,30 @@ export class NgxSonnerToaster implements OnDestroy {
       ) as Position[]
   );
 
-  expanded = linkedSignal({
+  expanded = linkedSignal<ToastT[], boolean>({
     source: this.toasts,
-    computation: toasts => toasts.length < 1,
+    computation: (toasts, previous) =>
+      toasts.length > 1 && (previous?.value ?? false),
   });
   actualTheme = linkedSignal({
     source: this.theme,
     computation: newTheme => this.getActualTheme(newTheme),
   });
   interacting = signal(false);
+
+  loadingIcon = contentChild('loadingIcon', { read: TemplateRef });
+  successIcon = contentChild('successIcon', { read: TemplateRef });
+  errorIcon = contentChild('errorIcon', { read: TemplateRef });
+  warningIcon = contentChild('warningIcon', { read: TemplateRef });
+  infoIcon = contentChild('infoIcon', { read: TemplateRef });
+
+  iconTemplates = computed<ToastIconTemplates>(() => ({
+    loading: this.loadingIcon(),
+    success: this.successIcon(),
+    error: this.errorIcon(),
+    warning: this.warningIcon(),
+    info: this.infoIcon(),
+  }));
 
   listRef = viewChild<ElementRef<HTMLOListElement>>('listRef');
   lastFocusedElementRef = signal<HTMLElement | null>(null);
@@ -171,8 +200,24 @@ export class NgxSonnerToaster implements OnDestroy {
     this.hotKey().join('+').replace(/Key/g, '').replace(/Digit/g, '')
   );
 
+  frontToastHeights = computed(() => {
+    const heights = new Map(
+      this.heights().map(({ toastId, height }) => [toastId, height])
+    );
+    const frontHeights = new Map<Position, string>();
+
+    for (const toast of this.toasts()) {
+      const position = toast.position ?? this.position();
+      const height = heights.get(toast.id);
+      if (height !== undefined && !frontHeights.has(position)) {
+        frontHeights.set(position, `${height}px`);
+      }
+    }
+
+    return frontHeights;
+  });
+
   toasterStyles = computed(() => ({
-    '--front-toast-height': `${this.heights()[0]?.height}px`,
     '--offset':
       typeof this.offset() === 'number'
         ? `${this.offset()}px`
@@ -183,9 +228,9 @@ export class NgxSonnerToaster implements OnDestroy {
   }));
 
   constructor() {
-    this.reset();
-
-    if (isPlatformBrowser(this.platformId)) {
+    if (!this.isBrowser) {
+      this.reset();
+    } else {
       document.addEventListener('keydown', this.handleKeydown);
       window
         .matchMedia('(prefers-color-scheme: dark)')
@@ -194,7 +239,7 @@ export class NgxSonnerToaster implements OnDestroy {
   }
 
   ngOnDestroy() {
-    if (isPlatformBrowser(this.platformId)) {
+    if (this.isBrowser) {
       document.removeEventListener('keydown', this.handleKeydown);
       window
         .matchMedia('(prefers-color-scheme: dark)')
@@ -278,7 +323,7 @@ export class NgxSonnerToaster implements OnDestroy {
       return theme;
     }
 
-    if (isPlatformBrowser(this.platformId)) {
+    if (this.isBrowser) {
       const prefersDark = window.matchMedia?.(
         '(prefers-color-scheme: dark)'
       ).matches;
