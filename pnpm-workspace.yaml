@@ -6,3 +6,6 @@ allowBuilds:
   esbuild: false
   lmdb: false
   msgpackr-extract: false
+
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
