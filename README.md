@@ -66,6 +66,7 @@ Read it, with interactive examples, at [tutkli.github.io/ngx-sonner](https://tut
 - [Custom components](https://tutkli.github.io/ngx-sonner/custom-components)
 - [Accessibility](https://tutkli.github.io/ngx-sonner/accessibility): keyboard, screen readers and dialogs
 - [API](https://tutkli.github.io/ngx-sonner/api)
+- [Migration to version 4](https://tutkli.github.io/ngx-sonner/migration), with a prompt for coding agents
 
 ## License
 
