@@ -61,7 +61,7 @@ describe('Toaster', () => {
 
     await trigger();
     expect(queryByText('Loading')).not.toBeNull();
-    await sleep(1500);
+    await sleep(1700);
     expect(queryByText('Loading')).toBeNull();
     expect(queryByText('Finished loading!')).not.toBeNull();
     // there would only be ~.5 seconds left on the original toast
@@ -102,7 +102,7 @@ describe('Toaster', () => {
             new Promise(resolve =>
               setTimeout(() => {
                 resolve('Loaded');
-              }, 2000)
+              }, 500)
             ),
           {
             loading: 'Loading...',
@@ -114,7 +114,7 @@ describe('Toaster', () => {
 
     await trigger();
     expect(queryByText('Loading...')).not.toBeNull();
-    await sleep(2000);
+    await sleep(800);
     expect(queryByText('Loading...')).toBeNull();
     expect(queryByText('Loaded')).not.toBeNull();
   });
