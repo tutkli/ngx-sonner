@@ -65,6 +65,8 @@
             "outputPath": "dist/apps/docs",
             "index": "apps/docs/src/index.html",
             "browser": "apps/docs/src/main.ts",
+            "server": "apps/docs/src/main.server.ts",
+            "outputMode": "static",
             "tsConfig": "apps/docs/tsconfig.app.json",
             "assets": ["apps/docs/src/favicon.ico", "apps/docs/src/assets"],
             "styles": [

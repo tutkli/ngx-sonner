@@ -10,5 +10,13 @@
   "htmlWhitespaceSensitivity": "ignore",
   "printWidth": 80,
   "endOfLine": "auto",
-  "plugins": ["prettier-plugin-organize-imports"]
+  "plugins": ["prettier-plugin-organize-imports"],
+  "overrides": [
+    {
+      "files": "apps/docs/src/app/guide/*.ts",
+      "options": {
+        "htmlWhitespaceSensitivity": "css"
+      }
+    }
+  ]
 }

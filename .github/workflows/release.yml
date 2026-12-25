@@ -30,21 +30,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build:lib
-      - run: pnpm build:docs --base-href=/ngx-sonner/
       - run: npm publish ./dist/libs/ngx-sonner
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist/apps/docs/browser
 
   deploy-docs:
     needs: publish
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     permissions:
+      contents: read
       pages: write
       id-token: write
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v5
+    uses: ./.github/workflows/docs.yml

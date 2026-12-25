@@ -24,7 +24,7 @@ import { CustomToast } from './custom-toast';
           </button>
         }
       </div>
-      <docs-code-block [code]="activeType().snippet" />
+      <docs-code-block [code]="activeType().snippet" language="typescript" />
     </div>
   `,
 })

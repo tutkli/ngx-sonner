@@ -36,7 +36,6 @@ body {
   --side-padding: 16px;
   margin: 0;
   padding: 0;
-  padding-top: 100px;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
@@ -80,6 +79,11 @@ code {
   background: var(--gray4); */
   font-family: var(--font-mono);
   border-radius: 6px;
+}
+
+p code {
+  line-height: 1;
+  background: var(--gray3);
 }
 
 .content {

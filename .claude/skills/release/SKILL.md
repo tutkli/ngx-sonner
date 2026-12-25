@@ -81,10 +81,10 @@ gh run list --workflow release.yml --limit 1
 gh run watch <run-id> --exit-status
 ```
 
-Check that the run belongs to the release commit. The workflow runs the tests, builds, publishes to npm and deploys the docs.
+Check that the run belongs to the release commit. The workflow runs the tests, builds, publishes to npm and deploys the docs through `docs.yml`.
 
 - If it fails before publishing, fix the cause on `master` and run it again with the same version.
-- If only the docs deployment fails, rerun that job with `gh run rerun <run-id> --failed`.
+- If only the docs deployment fails, rerun it with `gh run rerun <run-id> --failed`, or run `docs.yml` with `gh workflow run docs.yml --ref master`.
 - If npm rejects the authentication, check the trusted publisher of the package on npmjs.com: user `tutkli`, repository `ngx-sonner`, workflow `release.yml`, no environment and `npm publish` allowed. Only the maintainer can change it.
 
 npm can take a few minutes to make the version available. Do not continue until this returns it:

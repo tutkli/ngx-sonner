@@ -1,53 +1,26 @@
-import { Component, signal } from '@angular/core';
-import { NgxSonnerToaster, Position } from 'ngx-sonner';
+import { Component, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { NgxSonnerToaster } from 'ngx-sonner';
 import { Footer } from './footer';
-import { Hero } from './home/hero';
-import { Installation } from './home/installation';
-import { OtherExamples } from './home/other-examples';
-import { ToastExpand } from './home/toast-expand';
-import { ToastPosition } from './home/toast-position';
-import { ToastTypes } from './home/toast-types';
-import { Usage } from './home/usage';
+import { Header } from './header';
+import { ToasterOptions } from './toaster-options';
 
 @Component({
   selector: 'docs-root',
-  imports: [
-    NgxSonnerToaster,
-    Hero,
-    Installation,
-    Usage,
-    ToastTypes,
-    ToastPosition,
-    ToastExpand,
-    OtherExamples,
-    Footer,
-  ],
+  imports: [NgxSonnerToaster, RouterOutlet, Header, Footer],
   template: `
     <ngx-sonner-toaster
-      [expand]="expand()"
-      [position]="position()"
-      [richColors]="richColors()"
-      [closeButton]="closeButton()" />
+      [theme]="options.theme()"
+      [expand]="options.expand()"
+      [position]="options.position()"
+      [richColors]="options.richColors()"
+      [closeButton]="options.closeButton()" />
 
-    <main class="container">
-      <docs-hero />
-      <div class="content">
-        <docs-installation />
-        <docs-usage />
-        <docs-toast-types />
-        <docs-toast-position [(position)]="position" />
-        <docs-toast-expand [(expand)]="expand" />
-        <docs-other-examples
-          [(richColors)]="richColors"
-          [(closeButton)]="closeButton" />
-      </div>
-    </main>
+    <docs-header />
+    <router-outlet />
     <docs-footer />
   `,
 })
 export class App {
-  protected readonly expand = signal(false);
-  protected readonly position = signal<Position>('bottom-right');
-  protected readonly richColors = signal(false);
-  protected readonly closeButton = signal(false);
+  protected readonly options = inject(ToasterOptions);
 }
