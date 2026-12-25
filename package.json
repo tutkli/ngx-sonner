@@ -60,7 +60,7 @@
     "@typescript-eslint/utils": "^7.16.0",
     "autoprefixer": "^10.4.0",
     "conventional-changelog-angular": "^7.0.0",
-    "conventional-changelog-conventionalcommits": "^7.0.2",
+    "conventional-changelog-conventionalcommits": "^9.3.1",
     "eslint": "8.57.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-playwright": "^0.15.3",
@@ -76,7 +76,7 @@
     "prettier-plugin-organize-imports": "^3.2.4",
     "prettier-plugin-tailwindcss": "^0.5.11",
     "replace-json-property": "^1.9.0",
-    "semantic-release": "^23.0.2",
+    "semantic-release": "^25.0.9",
     "ts-jest": "^29.1.0",
     "ts-node": "10.9.1",
     "typescript": "5.6.3"
