@@ -3,18 +3,15 @@ import {
   Component,
   effect,
   PLATFORM_ID,
-  provideExperimentalZonelessChangeDetection,
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { render } from '@testing-library/angular';
-import userEvent from '@testing-library/user-event';
 import { NgxSonnerToaster, toast, toastState } from 'ngx-sonner';
 import {
   ToasterTestComponent,
   ToastTestInputs,
 } from './toaster-test.component';
-import { sleep } from './utils';
+import { render, sleep } from './utils';
 
 @Component({
   selector: 'ngx-sonner-icon-templates-test',
@@ -29,14 +26,10 @@ import { sleep } from './utils';
 })
 class IconTemplatesTestComponent {}
 
-const providers = [provideExperimentalZonelessChangeDetection()];
-
-async function setup(inputs: Partial<ToastTestInputs> = {}) {
-  const returned = await render(ToasterTestComponent, {
-    providers,
-    componentInputs: { callback: () => undefined, ...inputs },
+function setup(inputs: Partial<ToastTestInputs> = {}) {
+  return render(ToasterTestComponent, {
+    inputs: { callback: () => undefined, ...inputs },
   });
-  return { user: userEvent.setup(), ...returned };
 }
 
 function getToast(container: Element, text: string) {
@@ -77,7 +70,7 @@ describe('Toaster regressions', () => {
 
     it('should close an infinite toast updated with a finite duration', async () => {
       const { queryByText } = await setup();
-      const onAutoClose = jest.fn();
+      const onAutoClose = vi.fn();
 
       const id = toast('Step 1', { duration: Infinity });
       await sleep(50);
@@ -150,7 +143,7 @@ describe('Toaster regressions', () => {
 
   it('should not render toasts on the server', async () => {
     const { container } = await render(NgxSonnerToaster, {
-      providers: [...providers, { provide: PLATFORM_ID, useValue: 'server' }],
+      providers: [{ provide: PLATFORM_ID, useValue: 'server' }],
     });
 
     toast('Server toast');
@@ -207,9 +200,7 @@ describe('Toaster regressions', () => {
 
   describe('customization', () => {
     it('should render icon templates in every toast', async () => {
-      const { container } = await render(IconTemplatesTestComponent, {
-        providers,
-      });
+      const { container } = await render(IconTemplatesTestComponent);
 
       toast.success('First');
       await sleep(50);
@@ -239,30 +230,28 @@ describe('Toaster regressions', () => {
     });
 
     it('should use containerAriaLabel as the region label', async () => {
-      const { getByRole } = await setup({ containerAriaLabel: 'Avisos' });
+      const { query } = await setup({ containerAriaLabel: 'Avisos' });
       toast('Hello');
       await sleep(50);
 
-      expect(getByRole('region', { name: 'Avisos' })).toBeVisible();
+      expect(query('section[aria-label="Avisos"]')).not.toBeNull();
     });
 
     it('should keep the default region label', async () => {
-      const { getByRole } = await setup();
+      const { query } = await setup();
       toast('Hello');
       await sleep(50);
 
-      expect(
-        getByRole('region', { name: 'Notifications alt+T' })
-      ).toBeVisible();
+      expect(query('section[aria-label="Notifications alt+T"]')).not.toBeNull();
     });
 
     it('should keep the toast open when cancel prevents the default', async () => {
-      const { user, getByText, queryByText } = await setup();
-      const onClick = jest.fn((event: MouseEvent) => event.preventDefault());
+      const { click, queryByText } = await setup();
+      const onClick = vi.fn((event: MouseEvent) => event.preventDefault());
 
       toast('Cancelable', { cancel: { label: 'Cancel', onClick } });
       await sleep(50);
-      await user.click(getByText('Cancel'));
+      await click(queryByText('Cancel'));
       await sleep(400);
 
       expect(onClick).toHaveBeenCalledTimes(1);
@@ -270,12 +259,12 @@ describe('Toaster regressions', () => {
     });
 
     it('should close the toast when cancel does not prevent the default', async () => {
-      const { user, getByText, queryByText } = await setup();
-      const onClick = jest.fn();
+      const { click, queryByText } = await setup();
+      const onClick = vi.fn();
 
       toast('Cancelable', { cancel: { label: 'Cancel', onClick } });
       await sleep(50);
-      await user.click(getByText('Cancel'));
+      await click(queryByText('Cancel'));
       await sleep(400);
 
       expect(onClick).toHaveBeenCalledTimes(1);

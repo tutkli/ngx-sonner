@@ -12,9 +12,9 @@ import {
     <div>
       <h2>Installation</h2>
 
-      <code class="code" (click)="onCopy()">
+      <code class="code">
         npm install ngx-sonner
-        <button aria-label="Copy code" class="copy">
+        <button aria-label="Copy code" class="copy" (click)="onCopy()">
           @if (copying()) {
             <div>
               <svg

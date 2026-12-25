@@ -7,7 +7,8 @@ Based on [emilkowalski](https://github.com/emilkowalski)'s React [implementation
 ## Angular compatibility
 
 | ngx-sonner | @angular |
-|------------|----------|
+| ---------- | -------- |
+| 4.0.0      | ≥22.0.0  |
 | 3.0.0      | ≥19.0.0  |
 | 2.0.0      | ≥18.0.0  |
 | 1.0.0      | ≥17.3.0  |
@@ -37,7 +38,7 @@ import { toast, NgxSonnerToaster } from 'ngx-sonner';
   template: `
     <ngx-sonner-toaster />
     <button (click)="toast('My first toast')">Give me a toast</button>
-`
+  `,
 })
 export class AppComponent {
   protected readonly toast = toast;
@@ -97,7 +98,7 @@ With custom icon and description:
 ```ts
 toast('Event has been created', {
   description: 'Monday, January 3rd at 6:00pm',
-  icon: IconComponent
+  icon: IconComponent,
 });
 ```
 
@@ -142,8 +143,8 @@ You can prevent the toast from closing by calling `event.preventDefault()` in th
 toast('My action toast', {
   action: {
     label: 'Action',
-    onClick: () => console.log('Action!')
-  }
+    onClick: () => console.log('Action!'),
+  },
 });
 ```
 
@@ -166,10 +167,10 @@ toast('My cancel toast', {
 Starts in a loading state and will update automatically after the promise resolves or fails.
 
 ```ts
-toast.promise(() => new Promise((resolve) => setTimeout(resolve, 2000)), {
+toast.promise(() => new Promise(resolve => setTimeout(resolve, 2000)), {
   loading: 'Loading',
   success: 'Success',
-  error: 'Error'
+  error: 'Error',
 });
 ```
 
@@ -178,10 +179,10 @@ You can pass a function to the success/error messages to incorporate the result/
 ```ts
 toast.promise(promise, {
   loading: 'Loading...',
-  success: (data) => {
+  success: data => {
     return `${data.name} has been added!`;
   },
-  error: 'Error'
+  error: 'Error',
 });
 ```
 
@@ -210,9 +211,10 @@ You can use `toast.custom()` to render an unstyled toast with a custom component
   selector: 'app-custom',
   template: `
     <div>
-      This is a custom component <button (click)="toastClick()">close</button>
+      This is a custom component
+      <button (click)="toastClick()">close</button>
     </div>
-`
+  `,
 })
 export class CustomComponent {
   toastClick() {
@@ -249,7 +251,7 @@ You can update a toast by using the `toast` function and passing it the id of th
 const toastId = toast('Sonner');
 
 toast.success('Toast has been updated', {
-  id: toastId
+  id: toastId,
 });
 ```
 
@@ -259,8 +261,9 @@ You can pass `onDismiss` and `onAutoClose` callbacks to each toast. `onDismiss` 
 
 ```ts
 toast('Event has been created', {
-  onDismiss: (t) => console.log(`Toast with id ${t.id} has been dismissed`),
-  onAutoClose: (t) => console.log(`Toast with id ${t.id} has been closed automatically`),
+  onDismiss: t => console.log(`Toast with id ${t.id} has been dismissed`),
+  onAutoClose: t =>
+    console.log(`Toast with id ${t.id} has been closed automatically`),
 });
 ```
 
@@ -361,12 +364,12 @@ You can change the duration of each toast by using the `duration` property, or c
 
 ```ts
 toast('Event has been created', {
-  duration: 10000
+  duration: 10000,
 });
 
 // Persisent toast
 toast('Event has been created', {
-  duration: Number.POSITIVE_INFINITY
+  duration: Number.POSITIVE_INFINITY,
 });
 ```
 
@@ -395,8 +398,7 @@ Styling can be done globally via `toastOptions`, this way every toast will have 
   [toastOptions]="{
 		style: { background: 'red' },
     class: 'my-toast',
-	}"
-/>
+	}" />
 ```
 
 You can also use the same props when calling `toast` to style a specific toast.
@@ -405,7 +407,7 @@ You can also use the same props when calling `toast` to style a specific toast.
 toast('Event has been created', {
   style: { background: 'red' },
   class: 'my-toast',
-  descriptionClass: 'my-toast-description'
+  descriptionClass: 'my-toast-description',
 });
 ```
 
@@ -425,8 +427,7 @@ The preferred way to style the toasts with tailwind is by using the `unstyled` p
 			cancelButton: 'bg-orange-400',
 			closeButton: 'bg-lime-400',
 		}
-	}"
-/>
+	}" />
 ```
 
 You can do the same when calling `toast()`.
@@ -442,7 +443,7 @@ toast('Hello World', {
     cancelButton: 'bg-orange-400',
     closeButton: 'bg-lime-400',
   },
-})
+});
 ```
 
 Styling per toast type is also possible.
@@ -457,8 +458,7 @@ Styling per toast type is also possible.
 			warning: 'text-yellow-400',
 			info: 'bg-blue-400',
 		}
-	}"
-/>
+	}" />
 ```
 
 ## License

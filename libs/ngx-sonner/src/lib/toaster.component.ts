@@ -116,7 +116,6 @@ import {
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-// eslint-disable-next-line @angular-eslint/component-class-suffix
 export class NgxSonnerToaster implements OnDestroy {
   protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -221,7 +220,7 @@ export class NgxSonnerToaster implements OnDestroy {
     '--offset':
       typeof this.offset() === 'number'
         ? `${this.offset()}px`
-        : this.offset() ?? `${VIEWPORT_OFFSET}`,
+        : (this.offset() ?? `${VIEWPORT_OFFSET}`),
     '--width': `${TOAST_WIDTH}px`,
     '--gap': `${GAP}px`,
     ...this._style(),

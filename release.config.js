@@ -28,29 +28,30 @@ module.exports = {
       },
     ],
     [
-      "@semantic-release/npm",
+      '@semantic-release/npm',
       {
-        "pkgRoot": "./dist/libs/ngx-sonner",
-        "tarballDir": "dist"
-      }
+        pkgRoot: './dist/libs/ngx-sonner',
+        tarballDir: 'dist',
+      },
     ],
     [
       '@semantic-release/exec',
       {
-        prepareCmd: `VERSION=\${nextRelease.version} npx -p replace-json-property rjp ./package.json version \${nextRelease.version}`,
+        prepareCmd: `npm pkg set version=\${nextRelease.version}`,
       },
     ],
     [
-      "@semantic-release/github",
+      '@semantic-release/github',
       {
-        "assets": ["dist/*.tgz"]
-      }
+        assets: ['dist/*.tgz'],
+      },
     ],
     [
       '@semantic-release/git',
       {
         assets: [`libs/**/package.json`, `package.json`, `CHANGELOG.md`],
-        message: 'chore(release): -v${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
+        message:
+          'chore(release): -v${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
       },
     ],
   ],
