@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+`ngx-sonner` is an Angular port of the React toast library [sonner](https://github.com/emilkowalski/sonner). Nx workspace (npm, Node version in `.node-version`) with two projects:
+
+- `libs/ngx-sonner`: the published library (Angular >= 19 peer dependency).
+- `apps/docs`: the documentation/demo site, deployed to GitHub Pages. It imports the library from source through the `ngx-sonner` path alias in `tsconfig.base.json`, so library changes show up live when serving the docs.
+
+## Commands
+
+```bash
+npm ci
+npm run start:docs        # serve the docs app
+npm run build             # build library and docs
+npm run build:lib         # build only the library, into dist/libs/ngx-sonner
+npm test                  # library tests (Jest)
+npx nx test ngx-sonner --testNamePattern="custom duration"   # single test
+npx nx lint ngx-sonner    # or: npx nx lint docs
+npm run prettify          # Prettier, also organizes imports; rewrites the whole repo
+```
+
+CI runs only the build and the library tests, not lint.
+
+## Architecture
+
+**State is a module-level singleton, not an Angular service.** `state.ts` creates `toastState`, holding the `toasts` and `heights` signals, and exports `toast`, a function with the type variants (`success`, `promise`, `custom`...) attached through `Object.assign`. This lets `toast()` be called outside any injection context. Consequences:
+
+- A new `toast.*` method must be added to `createToastState()`'s return value and to the `Object.assign` call.
+- Every `NgxSonnerToaster` instance reads the same state, and its constructor calls `reset()`, clearing existing toasts.
+- Tests must call `toastState.reset()` between cases.
+
+**Rendering.** `NgxSonnerToaster` renders one `<ol>` per position in use: its own `position` first, then any set by individual toasts. `ToastFilterPipe` puts toasts without a position in the first list. The toaster passes its options down to `ToastComponent`, which merges them with the per-toast ones.
+
+**Toast lifecycle.** Calling `toast()` with an existing `id` updates that toast and sets `updated: true`, which makes `ToastComponent` restart its timer; promise toasts use the same path to go from loading to success/error. Each `ToastComponent` owns its auto-close timer, paused while the toaster is expanded or being interacted with. There are two removal paths:
+
+- `ToastComponent.deleteToast()` (timer, swipe, buttons) sets `removed`, waits `TIME_BEFORE_UNMOUNT` for the exit animation, then calls `toastState.dismiss(id)`.
+- `toast.dismiss()` removes the toast from state immediately, with no exit animation or `onDismiss` callback.
+
+**Styling is driven by data attributes and CSS variables.** The components set `data-*` attributes (`data-mounted`, `data-removed`, `data-expanded`...) and variables (`--offset`, `--toasts-before`, `--swipe-amount`...), and `toaster.component.css` implements all positioning, stacking and animation from them. It uses `ViewEncapsulation.None`, so its rules are global. Consumers can override the defaults through `--ngx-sonner-*` variables, so new themeable values should follow the same `var(--ngx-sonner-<name>, <default>)` pattern. Values such as `TIME_BEFORE_UNMOUNT` in `internal/constants.ts` must stay in sync with the CSS.
+
+**Custom icons** are content-projected twice: from the consumer into the toaster (`[success-icon]`, `[loading-icon]`...), with the default icons as `ng-content` fallback, and from there into each toast.
+
+## Conventions
+
+- Components are standalone (the Angular 19 default, so `standalone: true` is omitted), `OnPush` and signal-based (`input()`, `computed()`, `viewChild()`), with inline templates. Writable state derived from other signals uses `linkedSignal` rather than an `effect` that sets a signal. The library must work zoneless: the docs app and the tests both use `provideExperimentalZonelessChangeDetection()`, so state that affects the view has to live in signals.
+- Guard browser-only APIs with `isPlatformBrowser`, as the toaster does.
+- Selector prefixes: `ngx-sonner` in the library, `docs` in the docs app.
+- Tests use Testing Library through the `ToasterTestComponent` wrapper with real timers (`sleep`). To test a toaster input that the wrapper does not expose, add it there.
+- `README.md` and `libs/ngx-sonner/README.md` share the same content; update both.
+
+## Releases
+
+Releases run semantic-release from the manually triggered `release.yml` workflow on `master`, which also deploys the docs. Commits must follow Conventional Commits, since they determine the version and changelog (`refactor` triggers a patch release). Do not edit `CHANGELOG.md` or the root `package.json` version by hand. The version in `libs/ngx-sonner/package.json` lags behind because the published version is written only to `dist`.
