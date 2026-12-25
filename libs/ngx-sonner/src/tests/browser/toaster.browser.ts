@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  signal,
   viewChild,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -46,6 +47,19 @@ class DialogContentTestComponent {}
 })
 class NativeDialogTestComponent {
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+}
+
+const contentHeight = signal(40);
+
+@Component({
+  selector: 'ngx-sonner-growing-test',
+  template: `
+    <div [style.height.px]="height()">Growing</div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class GrowingTestComponent {
+  protected readonly height = contentHeight;
 }
 
 function setup(inputs: Partial<ToastTestInputs> = {}) {
@@ -117,6 +131,74 @@ describe('Toaster in a browser', () => {
         element.clientHeight + 1
       );
     });
+  });
+
+  describe('growing content', () => {
+    it('should move the other toasts when the content grows', async () => {
+      contentHeight.set(40);
+      await setup();
+
+      toast('Back');
+      toast.custom(GrowingTestComponent);
+      const front = await getToast('Growing');
+      const back = await getToast('Back');
+      await moveMouse(getCenter(front));
+      await vi.waitFor(() => expect(front.dataset['expanded']).toBe('true'));
+      contentHeight.set(200);
+
+      await vi.waitFor(() => {
+        expect(getRect(front).height).toBeCloseTo(200, 0);
+        expect(getRect(back).bottom).toBeLessThan(getRect(front).top);
+      });
+    });
+  });
+
+  describe('focus', () => {
+    it('should not focus the toasts that are not visible', async () => {
+      await setup();
+
+      toast('Hidden', { action: { label: 'Undo', onClick: vi.fn() } });
+      for (const text of ['Third', 'Second', 'First']) toast(text);
+      const hidden = await getToast('Hidden');
+      hidden.focus();
+      hidden.querySelector('button')?.focus();
+
+      expect(hidden.contains(document.activeElement)).toBe(false);
+    });
+
+    it('should not pause the timer of a toast that is clicked', async () => {
+      await setup();
+
+      toast('Clicked', { duration: 1000 });
+      await clickAt(getCenter(await getToast('Clicked')));
+      await moveMouse({ x: 5, y: 5 });
+
+      await vi.waitFor(
+        () => expect(findToast('Clicked')).toBeUndefined(),
+        3000
+      );
+    });
+  });
+
+  describe('cancel button', () => {
+    it.each([
+      { theme: 'light', invert: false, background: 'rgba(0, 0, 0, 0.08)' },
+      { theme: 'light', invert: true, background: 'rgba(255, 255, 255, 0.3)' },
+      { theme: 'dark', invert: false, background: 'rgba(255, 255, 255, 0.3)' },
+      { theme: 'dark', invert: true, background: 'rgba(0, 0, 0, 0.08)' },
+    ] as const)(
+      'should contrast with the toast ($theme, invert: $invert)',
+      async ({ theme, invert, background }) => {
+        await setup({ theme });
+
+        toast('Cancel', { invert, cancel: { label: 'Cancel' } });
+        const button = (await getToast('Cancel')).querySelector('button');
+
+        expect(getComputedStyle(button as Element).backgroundColor).toBe(
+          background
+        );
+      }
+    );
   });
 
   describe('stacking', () => {

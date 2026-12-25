@@ -50,15 +50,15 @@ import {
   ],
   host: {
     'data-sonner-toast': '',
-    role: 'status',
     tabindex: '0',
     'aria-atomic': 'true',
-    '[attr.aria-live]': "toast().important ? 'assertive' : 'polite'",
+    '[attr.role]': "toast().important ? 'alert' : null",
+    '[attr.inert]': "visible() ? null : ''",
     '[attr.data-styled]': 'styled()',
     '[attr.data-mounted]': 'mounted()',
     '[attr.data-promise]': '!!toast().promise',
     '[attr.data-removed]': 'removed()',
-    '[attr.data-visible]': 'index() < visibleToasts()',
+    '[attr.data-visible]': 'visible()',
     '[attr.data-y-position]': 'coords()[0]',
     '[attr.data-x-position]': 'coords()[1]',
     '[attr.data-index]': 'index()',
@@ -98,6 +98,7 @@ import {
             <ng-container [ngTemplateOutlet]="template" />
           } @else {
             <svg
+              aria-hidden="true"
               xmlns="http://www.w3.org/2000/svg"
               width="12"
               height="12"
@@ -209,6 +210,9 @@ export class ToastComponent implements ToastRef, OnDestroy {
 
   protected readonly cn = cn;
   protected readonly mounted = signal(false);
+  protected readonly visible = computed(
+    () => this.index() < this.visibleToasts()
+  );
   protected readonly removed = computed(() => this.toast().closing);
   protected readonly swiping = linkedSignal<boolean, boolean>({
     source: this.removed,
@@ -305,6 +309,12 @@ export class ToastComponent implements ToastRef, OnDestroy {
     this.toast().onAutoClose?.(this.toast());
     this.close();
   });
+  private readonly resizeObserver =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => {
+          if (!this.removed()) this.measure();
+        });
   private pointerStart: { x: number; y: number; time: number } | null = null;
 
   constructor() {
@@ -327,6 +337,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
 
       untracked(() => {
         this.measure();
+        this.observeContent();
         this.mounted.set(true);
       });
     });
@@ -334,6 +345,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
 
   ngOnDestroy() {
     this.timer.stop();
+    this.resizeObserver?.disconnect();
   }
 
   get id() {
@@ -362,6 +374,14 @@ export class ToastComponent implements ToastRef, OnDestroy {
     if (this.mounted() && measured === this.height()) return;
     this.height.set(measured);
     this.heightChange.emit(measured);
+  }
+
+  /** Follows the changes of size that do not come from the toast. */
+  private observeContent() {
+    this.resizeObserver?.disconnect();
+    for (const child of Array.from(this.element.children)) {
+      this.resizeObserver?.observe(child);
+    }
   }
 
   protected onPointerDown(event: PointerEvent) {

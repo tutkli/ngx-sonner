@@ -101,6 +101,10 @@ html[dir='rtl'],
     overflow-wrap: anywhere;
 }
 
+:where([data-sonner-toast] > *) {
+    display: block;
+}
+
 [data-sonner-toast][data-styled='true'] {
     padding: 16px;
     background: var(--normal-bg);
@@ -207,11 +211,7 @@ html[dir='rtl'],
 
 [data-sonner-toast]:where([data-styled='true']) [data-cancel] {
     color: var(--normal-text);
-    background: rgba(0, 0, 0, 0.08);
-}
-
-[data-sonner-toast][data-theme='dark'] [data-cancel] {
-    background: rgba(255, 255, 255, 0.3);
+    background: var(--cancel-bg);
 }
 
 [data-sonner-toast] [data-close-button] {
@@ -446,6 +446,7 @@ html[dir='rtl'],
     --normal-bg: var(--ngx-sonner-toast-normal-background, #fff);
     --normal-border: var(--ngx-sonner-toast-normal-border-color, var(--gray4));
     --normal-text: var(--ngx-sonner-toast-normal-color, var(--gray12));
+    --cancel-bg: rgba(0, 0, 0, 0.08);
 
     --success-bg: var(--ngx-sonner-toast-success-background, hsl(143, 85%, 96%));
     --success-border: var(--ngx-sonner-toast-success-border, hsl(145, 92%, 91%));
@@ -468,18 +469,21 @@ html[dir='rtl'],
     --normal-bg: var(--ngx-sonner-toast-inverse-normal-background, #000);
     --normal-border: var(--ngx-sonner-toast-inverse-normal-border-color, hsl(0, 0%, 20%));
     --normal-text: var(--ngx-sonner-toast-inverse-normal-color, var(--gray1));
+    --cancel-bg: rgba(255, 255, 255, 0.3);
 }
 
 [data-sonner-toaster][data-theme='dark'] [data-sonner-toast][data-invert='true'] {
     --normal-bg: var(--ngx-sonner-toast-inverse-dark-normal-background, #fff);
     --normal-border: var(--ngx-sonner-toast-inverse-dark-normal-border-color, var(--gray3));
     --normal-text: var(--ngx-sonner-toast-inverse-dark-normal-color, var(--gray12));
+    --cancel-bg: rgba(0, 0, 0, 0.08);
 }
 
 [data-sonner-toaster][data-theme='dark'] {
     --normal-bg: var(--ngx-sonner-toast-dark-normal-background, #000);
     --normal-border: var(--ngx-sonner-toast-dark-normal-border-color, hsl(0, 0%, 20%));
     --normal-text: var(--ngx-sonner-toast-dark-normal-color, var(--gray1));
+    --cancel-bg: rgba(255, 255, 255, 0.3);
 
     --success-bg: var(--ngx-sonner-toast-dark-success-background, hsl(150, 100%, 6%));
     --success-border: var(--ngx-sonner-toast-dark-success-border, hsl(147, 100%, 12%));

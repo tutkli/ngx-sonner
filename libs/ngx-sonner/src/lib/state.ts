@@ -33,19 +33,34 @@ function createToastState() {
     const dismissible = data.dismissible ?? true;
     const type = data.type ?? 'default';
 
-    const changes = { ...rest, id, title, dismissible, type, closing: false };
+    const changes = {
+      component: undefined,
+      ...rest,
+      id,
+      title,
+      dismissible,
+      type,
+      closing: false,
+    };
 
     cancelRemoval(id);
 
     if (untracked(toasts).some(toast => toast.id === id)) {
       toasts.update(prev =>
-        prev.map(toast => (toast.id === id ? { ...toast, ...changes } : toast))
+        prev.map(toast => {
+          if (toast.id !== id) return toast;
+          return toast.closing ? changes : { ...toast, ...changes };
+        })
       );
     } else {
       toasts.update(prev => [changes, ...prev]);
     }
 
     return id;
+  }
+
+  function isOpen(id: number | string) {
+    return untracked(toasts).some(toast => toast.id === id && !toast.closing);
   }
 
   /**
@@ -134,8 +149,6 @@ function createToastState() {
             description: isCallback(description) ? undefined : description,
           });
 
-    const result = typeof promise === 'function' ? untracked(promise) : promise;
-
     const show = async <Data>(
       type: 'success' | 'error',
       message: PromiseMessage<Data> | undefined,
@@ -147,9 +160,10 @@ function createToastState() {
       }
 
       const content = await resolveOption(message, data);
+      const resultDescription = await resolveOption(description, data);
       create({
-        ...(id === undefined ? options : {}),
-        description: await resolveOption(description, data),
+        ...(id !== undefined && isOpen(id) ? {} : options),
+        description: resultDescription,
         ...(typeof content === 'object' ? content : { message: content }),
         ...(id === undefined ? {} : { id }),
         type,
@@ -158,7 +172,9 @@ function createToastState() {
 
     const settle = async () => {
       try {
-        const response = await result;
+        const response = await (typeof promise === 'function'
+          ? untracked(promise)
+          : promise);
         const failure = getFailure(response);
         if (failure === undefined) await show('success', success, response);
         else await show('error', error, failure);
@@ -174,10 +190,7 @@ function createToastState() {
   }
 
   function custom<T>(component: Type<T>, data?: ExternalToast) {
-    const id = data?.id ?? toastsCounter++;
-    create({ ...data, component, id });
-
-    return id;
+    return create({ ...data, component });
   }
 
   /** Toasts that are open, without those that are closing. */
