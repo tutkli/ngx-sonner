@@ -287,6 +287,13 @@ export type ToasterProps = {
   containerAriaLabel?: string;
 
   /**
+   * Renders the toasts at the end of the body instead of inside the toaster.
+   *
+   * @default true
+   */
+  appendToBody: boolean;
+
+  /**
    * Gap between toasts when expanded, in pixels.
    *
    * @default 14

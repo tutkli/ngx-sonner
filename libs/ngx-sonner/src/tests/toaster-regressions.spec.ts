@@ -51,8 +51,11 @@ class ToastRefTestComponent {
   selector: 'ngx-sonner-several-toasters-test',
   imports: [NgxSonnerToaster],
   template: `
-    <div class="main"><ngx-sonner-toaster /></div>
-    <div class="side"><ngx-sonner-toaster id="side" position="top-left" /></div>
+    <ngx-sonner-toaster containerAriaLabel="main" />
+    <ngx-sonner-toaster
+      id="side"
+      position="top-left"
+      containerAriaLabel="side" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -349,8 +352,45 @@ describe('Toaster regressions', () => {
       toast('Side', { toasterId: 'side' });
       await sleep(50);
 
-      expect(query('.main')?.textContent.trim()).toBe('Main');
-      expect(query('.side')?.textContent.trim()).toBe('Side');
+      expect(query('[aria-label="main"]')?.textContent.trim()).toBe('Main');
+      expect(query('[aria-label="side"]')?.textContent.trim()).toBe('Side');
+    });
+
+    it('should render the toasts in the body', async () => {
+      const { host, query, fixture } = await setup();
+
+      toast('Outside');
+      await sleep(50);
+
+      const container = query('[data-sonner-container]');
+      expect(container?.parentElement).toBe(document.body);
+      expect(host.querySelector('[data-sonner-toast]')).toBeNull();
+
+      fixture.destroy();
+      expect(query('[data-sonner-container]')).toBeNull();
+    });
+
+    it('should remove the container once there are no toasts', async () => {
+      const { query } = await setup();
+
+      toast('Outside');
+      await sleep(50);
+      toast.dismiss();
+
+      await vi.waitFor(() =>
+        expect(query('[data-sonner-container]')).toBeNull()
+      );
+    });
+
+    it('should render the toasts inside the toaster', async () => {
+      const { host } = await setup({ appendToBody: false });
+
+      toast('Inside');
+      await sleep(50);
+
+      expect(
+        host.querySelector('ngx-sonner-toaster [data-sonner-toast]')
+      ).not.toBeNull();
     });
 
     it('should apply the gap', async () => {

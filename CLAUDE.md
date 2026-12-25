@@ -35,6 +35,8 @@ CI runs the build, the library tests and lint.
 
 **Rendering.** `NgxSonnerToaster` renders one `<ol>` per stack returned by `createStacks()` (`internal/stacks.ts`), which groups the toasts by position, with the toaster's own `position` first, and computes the offset of each one. The toaster passes its options down to `ToastComponent`, whose host is the `<li>`, and there the per-toast options take priority.
 
+The `<section>` that contains the stacks is moved to the `<body>` (unless `appendToBody` is `false`) and shown as a manual popover, so that the toasts stay usable while a dialog hides the app root. It is moved to the top of the top layer whenever a toast is added (`internal/top-layer.ts`). Since Angular does not know that it was moved, the toaster removes it when destroyed. In tests, query the toasts from `document.body`.
+
 **Heights.** CSS fixes the height of mounted toasts, so `ToastComponent` measures its content after rendering and whenever its toast changes, and emits `heightChange`. The toaster keeps the heights; a toast without one, and one that is closing, take up no space in the stack.
 
 **Toast lifecycle.** Calling `toast()` with an existing `id` replaces only that toast object in the state. `ToastComponent` restarts its `ToastTimer` (`internal/toast-timer.ts`) when its toast changes, so the other toasts must keep their identity; promise toasts use the same path to go from loading to success/error. The timer is paused while the toaster is expanded or being interacted with, or the page is hidden.
