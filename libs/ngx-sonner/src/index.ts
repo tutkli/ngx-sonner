@@ -1,4 +1,5 @@
 export { toast } from './lib/state';
+export { ToastRef } from './lib/toast-ref';
 export { NgxSonnerToaster } from './lib/toaster.component';
 export type {
   ExternalToast,
