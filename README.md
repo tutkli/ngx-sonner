@@ -66,6 +66,7 @@ export class AppComponent {
     - [Updating a toast](#updating-a-toast)
     - [On Close Callback](#on-close-callback)
     - [Dismissing toasts programmatically](#dismissing-toasts-programmatically)
+    - [Getting the open toasts](#getting-the-open-toasts)
 - [Toaster](#toaster)
   - [Theme](#theme)
   - [Position](#position)
@@ -187,6 +188,20 @@ toast.promise(promise, {
     return `${data.name} has been added!`;
   },
   error: 'Error',
+});
+```
+
+The `description` can also be a function, called with the result or the error. To set other options depending on the result, return an object with the `message` and the options. All these functions can be async.
+
+```ts
+toast.promise(promise, {
+  loading: 'Saving...',
+  success: 'Saved',
+  error: error => ({
+    message: 'It could not be saved',
+    description: `${error}`,
+    duration: 10000,
+  }),
 });
 ```
 
@@ -315,6 +330,14 @@ You can also dismiss all toasts at once by calling `toast.dismiss()` without an 
 toast.dismiss();
 ```
 
+#### Getting the open toasts
+
+`toast.getToasts()` returns the toasts that are open. It reads a signal, so you can use it inside a `computed`, an `effect` or a template.
+
+```ts
+openToasts = computed(() => toast.getToasts().length);
+```
+
 ## Toaster
 
 This component renders all the toasts, you can place it anywhere in your app.
@@ -357,6 +380,7 @@ You can change the default icons by providing a template for each of them inside
   <ng-template #errorIcon><custom-error-icon /></ng-template>
   <ng-template #infoIcon><custom-info-icon /></ng-template>
   <ng-template #warningIcon><custom-warning-icon /></ng-template>
+  <ng-template #closeIcon><custom-close-icon /></ng-template>
 </ngx-sonner-toaster>
 ```
 
@@ -368,12 +392,26 @@ Add a close button to all toasts that shows on hover by adding the `closeButton`
 <ngx-sonner-toaster closeButton />
 ```
 
+Its label for screen readers is `Close toast`. You can change it through `toastOptions`:
+
+```html
+<ngx-sonner-toaster
+  closeButton
+  [toastOptions]="{ closeButtonAriaLabel: 'Cerrar' }" />
+```
+
 ### Rich colors
 
 You can make error and success state more colorful by adding the `richColors` prop.
 
 ```html
 <ngx-sonner-toaster richColors />
+```
+
+Or only for a toast:
+
+```ts
+toast.success('Event has been created', { richColors: true });
 ```
 
 ### Custom offset
@@ -491,6 +529,8 @@ The preferred way to style the toasts with tailwind is by using the `unstyled` p
 			actionButton: 'bg-zinc-400',
 			cancelButton: 'bg-orange-400',
 			closeButton: 'bg-lime-400',
+			icon: 'text-zinc-400',
+			content: 'gap-2',
 		}
 	}" />
 ```

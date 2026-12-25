@@ -1,9 +1,11 @@
 import { signal, Type, untracked } from '@angular/core';
 import { TIME_BEFORE_UNMOUNT } from './internal/constants';
+import { getFailure, isCallback, resolveOption } from './internal/promise';
 import {
   ActiveToast,
   ExternalToast,
   PromiseData,
+  PromiseMessage,
   PromiseT,
   ToastT,
   ToastTypes,
@@ -112,69 +114,75 @@ function createToastState() {
   ) {
     if (!data) return;
 
-    let id: string | number | undefined = undefined;
-    if (data.loading !== undefined) {
-      id = create({
-        ...data,
-        promise,
-        type: 'loading',
-        message: data.loading,
-      });
-    }
+    const {
+      loading,
+      success,
+      error,
+      description,
+      finally: onFinally,
+      ...options
+    } = data;
 
-    const p = promise instanceof Promise ? promise : untracked(promise);
+    const id =
+      loading === undefined
+        ? undefined
+        : create({
+            ...options,
+            promise,
+            type: 'loading',
+            message: loading,
+            description: isCallback(description) ? undefined : description,
+          });
 
-    let shouldDismiss = id !== undefined;
+    const result = typeof promise === 'function' ? untracked(promise) : promise;
 
-    p.then(response => {
-      // @ts-expect-error: Incorrect response type
-      if (response && typeof response.ok === 'boolean' && !response.ok) {
-        shouldDismiss = false;
-
-        const message =
-          typeof data.error === 'function'
-            ? // @ts-expect-error: TODO: Better function checking
-              data.error(`HTTP error! status: ${response.status}`)
-            : data.error;
-        create({ id, type: 'error', message });
-      } else if (data.success !== undefined) {
-        shouldDismiss = false;
-
-        const message =
-          typeof data.success === 'function'
-            ? // @ts-expect-error: TODO: Better function checking
-              data.success(response)
-            : data.success;
-        create({ id, type: 'success', message });
+    const show = async <Data>(
+      type: 'success' | 'error',
+      message: PromiseMessage<Data> | undefined,
+      data: Data
+    ) => {
+      if (message === undefined) {
+        if (id !== undefined) dismiss(id);
+        return;
       }
-    })
-      .catch(error => {
-        if (data.error !== undefined) {
-          shouldDismiss = false;
-          const message =
-            // @ts-expect-error: TODO: Better function checking
-            typeof data.error === 'function' ? data.error(error) : data.error;
-          create({ id, type: 'error', message });
-        }
-      })
-      .finally(() => {
-        if (shouldDismiss) {
-          // Toast is still in load state (and will be indefinitely — dismiss it)
-          dismiss(id);
-          id = undefined;
-        }
 
-        data.finally?.();
+      const content = await resolveOption(message, data);
+      create({
+        ...(id === undefined ? options : {}),
+        description: await resolveOption(description, data),
+        ...(typeof content === 'object' ? content : { message: content }),
+        ...(id === undefined ? {} : { id }),
+        type,
       });
+    };
+
+    const settle = async () => {
+      try {
+        const response = await result;
+        const failure = getFailure(response);
+        if (failure === undefined) await show('success', success, response);
+        else await show('error', error, failure);
+      } catch (reason) {
+        await show('error', error, reason);
+      } finally {
+        await onFinally?.();
+      }
+    };
+    void settle();
 
     return id;
   }
 
   function custom<T>(component: Type<T>, data?: ExternalToast) {
     const id = data?.id ?? toastsCounter++;
-    create({ component, id, ...data });
+    create({ ...data, component, id });
 
     return id;
+  }
+
+  /** Toasts that are open, without those that are closing. */
+  function getToasts(): ToastT[] {
+    return toasts().filter(toast => !toast.closing);
   }
 
   function reset() {
@@ -194,6 +202,7 @@ function createToastState() {
     loading,
     promise,
     custom,
+    getToasts,
     reset,
     toasts: toasts.asReadonly(),
   };
@@ -221,4 +230,5 @@ export const toast = Object.assign(basicToast, {
   promise: toastState.promise,
   dismiss: toastState.dismiss,
   loading: toastState.loading,
+  getToasts: toastState.getToasts,
 });

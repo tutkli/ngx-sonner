@@ -50,7 +50,6 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
             [class]="_class()"
             data-sonner-toaster
             [attr.data-theme]="actualTheme()"
-            [attr.data-rich-colors]="richColors()"
             [attr.dir]="dir() === 'auto' ? getDocumentDirection() : dir()"
             [attr.data-y-position]="stack.position.split('-')[0]"
             [attr.data-x-position]="stack.position.split('-')[1]"
@@ -84,6 +83,7 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
                 [paused]="paused()"
                 [swipeDirections]="swipeDirections()"
                 [invert]="invert()"
+                [richColors]="richColors()"
                 [closeButton]="closeButton()"
                 [iconTemplates]="iconTemplates()"
                 (heightChange)="setHeight(item.toast.id, $event)"></li>
@@ -184,12 +184,17 @@ export class NgxSonnerToaster {
   });
   protected readonly infoIcon = contentChild('infoIcon', { read: TemplateRef });
 
+  protected readonly closeIcon = contentChild('closeIcon', {
+    read: TemplateRef,
+  });
+
   protected readonly iconTemplates = computed<ToastIconTemplates>(() => ({
     loading: this.loadingIcon(),
     success: this.successIcon(),
     error: this.errorIcon(),
     warning: this.warningIcon(),
     info: this.infoIcon(),
+    close: this.closeIcon(),
   }));
 
   private readonly listRef = viewChild<ElementRef<HTMLOListElement>>('listRef');

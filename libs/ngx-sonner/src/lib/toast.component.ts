@@ -66,6 +66,7 @@ import {
     '[attr.data-swiping]': 'swiping()',
     '[attr.data-dismissible]': 'toast().dismissible',
     '[attr.data-type]': 'type()',
+    '[attr.data-rich-colors]': 'toast().richColors ?? richColors()',
     '[attr.data-invert]': 'toast().invert ?? invert()',
     '[attr.data-swiped]': '!!swipe()',
     '[attr.data-swipe-out]': 'swipeOut()',
@@ -86,44 +87,51 @@ import {
       <ng-container
         *ngComponentOutlet="data.component; inputs: data.componentProps" />
     } @else {
-      @if (data.closeButton ?? closeButton()) {
+      @if (data.closeButton ?? options().closeButton ?? closeButton()) {
         <button
-          aria-label="Close toast"
+          [attr.aria-label]="options().closeButtonAriaLabel ?? 'Close toast'"
           [attr.data-disabled]="loading()"
           data-close-button
           (click)="onCloseButtonClick()"
           [class]="cn(classnames?.closeButton, data.classes?.closeButton)">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
+          @if (iconTemplates().close; as template) {
+            <ng-container [ngTemplateOutlet]="template" />
+          } @else {
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          }
         </button>
       }
 
       @if (type() !== 'default' || data.icon || data.promise) {
-        <div data-icon>
+        <div data-icon [class]="cn(classnames?.icon, data.classes?.icon)">
           @if (data.icon) {
             <ng-container
               *ngComponentOutlet="data.icon; inputs: data.componentProps" />
           } @else if (iconTemplate(); as template) {
             <ng-container [ngTemplateOutlet]="template" />
           } @else if (loading()) {
-            <ngx-sonner-loader />
+            <ngx-sonner-loader
+              [class]="cn(classnames?.loader, data.classes?.loader)" />
           } @else {
             <ngx-sonner-icon [type]="type()" />
           }
         </div>
       }
-      <div data-content>
+      <div
+        data-content
+        [class]="cn(classnames?.content, data.classes?.content)">
         @if (data.title; as title) {
           <div data-title [class]="cn(classnames?.title, data.classes?.title)">
             @if (typeof title === 'string') {
@@ -193,6 +201,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
   paused = input.required<boolean>();
   swipeDirections = input.required<SwipeDirection[] | undefined>();
   invert = input.required<boolean>();
+  richColors = input.required<boolean>();
   closeButton = input.required<boolean>();
   iconTemplates = input.required<ToastIconTemplates>();
 

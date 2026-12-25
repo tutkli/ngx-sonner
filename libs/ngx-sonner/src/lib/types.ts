@@ -11,11 +11,32 @@ export type ToastTypes =
 
 export type PromiseT<Data = unknown> = Promise<Data> | (() => Promise<Data>);
 
-export type PromiseData<ToastData = unknown> = ExternalToast & {
-  loading?: string | Type<unknown>;
-  success?:
-    string | Type<unknown> | ((data: ToastData) => Type<unknown> | string);
-  error?: string | Type<unknown> | ((error: unknown) => Type<unknown> | string);
+type ToastMessage = string | Type<unknown>;
+
+/** Message of a settled promise with options for its toast. */
+export type PromiseResult = ExternalToast & { message: ToastMessage };
+
+/** Message of a settled promise, or a function that returns it. */
+export type PromiseMessage<Data = unknown> =
+  | ToastMessage
+  | PromiseResult
+  | ((
+      data: Data
+    ) => ToastMessage | PromiseResult | Promise<ToastMessage | PromiseResult>);
+
+export type PromiseData<ToastData = unknown> = Omit<
+  ExternalToast,
+  'description'
+> & {
+  loading?: ToastMessage;
+  success?: PromiseMessage<ToastData>;
+  error?: PromiseMessage;
+  /**
+   * Description of the toast. A function is called with the result or the error
+   * once the promise settles.
+   */
+  description?:
+    ToastMessage | ((data: unknown) => ToastMessage | Promise<ToastMessage>);
   finally?: () => void | Promise<void>;
 };
 
@@ -45,6 +66,12 @@ export type ToastT = {
    * @default false
    */
   invert?: boolean;
+  /**
+   * Makes the colors of the toast more vivid, depending on its type.
+   *
+   * @default the value of the toaster
+   */
+  richColors?: boolean;
   /**
    * Adds a close button.
    *
@@ -311,6 +338,18 @@ export type ToastOptions = {
   unstyled?: boolean;
 
   /**
+   * Adds a close button.
+   */
+  closeButton?: boolean;
+
+  /**
+   * Accessible label of the close button.
+   *
+   * @default 'Close toast'
+   */
+  closeButtonAriaLabel?: string;
+
+  /**
    * Classes to apply to the various elements of the toast.
    */
   classes?: Expand<ToastClassnames>;
@@ -324,6 +363,8 @@ export type ToastClassnames = {
   title?: string;
   description?: string;
   loader?: string;
+  icon?: string;
+  content?: string;
   closeButton?: string;
   cancelButton?: string;
   actionButton?: string;
@@ -332,11 +373,12 @@ export type ToastClassnames = {
 type ToastTypeClasses = Partial<Record<ToastTypes, string>>;
 
 /**
- * Templates that replace the default icon of each toast type.
+ * Templates that replace the default icon of each toast type and the one of the
+ * close button.
  */
 export type ToastIconTemplates = Partial<
   Record<
-    'success' | 'error' | 'warning' | 'info' | 'loading',
+    'success' | 'error' | 'warning' | 'info' | 'loading' | 'close',
     TemplateRef<unknown>
   >
 >;

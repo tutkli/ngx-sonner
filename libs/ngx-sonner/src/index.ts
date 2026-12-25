@@ -6,6 +6,8 @@ export type {
   Offset,
   Position,
   PromiseData,
+  PromiseMessage,
+  PromiseResult,
   PromiseT,
   SwipeDirection,
   Theme,
