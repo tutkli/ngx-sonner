@@ -1,5 +1,5 @@
-import { createStacks } from '../lib/internal/stacks';
-import { Position } from '../lib/types';
+import { Position } from '../types';
+import { createStacks } from './stacks';
 
 const toastAt = (id: number, position?: Position, closing = false) => ({
   id,

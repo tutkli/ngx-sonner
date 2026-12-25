@@ -40,7 +40,7 @@ import { toast, NgxSonnerToaster } from 'ngx-sonner';
     <button (click)="toast('My first toast')">Give me a toast</button>
   `,
 })
-export class AppComponent {
+export class App {
   protected readonly toast = toast;
 }
 ```
@@ -103,7 +103,7 @@ With custom icon and description:
 ```ts
 toast('Event has been created', {
   description: 'Monday, January 3rd at 6:00pm',
-  icon: IconComponent,
+  icon: CalendarIcon,
 });
 ```
 
@@ -222,7 +222,7 @@ A loading toast stays open until you update it or dismiss it, unless it has its 
 You can pass a component as the first argument instead of a string to render custom component while maintaining default styling.
 
 ```ts
-toast(CustomComponent);
+toast(CustomToast);
 ```
 
 #### Headless
@@ -230,9 +230,9 @@ toast(CustomComponent);
 You can use `toast.custom()` to render an unstyled toast with a custom component while maintaining the functionality.
 
 ```ts
-import { CustomComponent } from './custom.component';
+import { CustomToast } from './custom-toast';
 
-toast.custom(CustomComponent);
+toast.custom(CustomToast);
 ```
 
 #### Interacting with the toast from a component
@@ -253,7 +253,7 @@ import { ToastRef } from 'ngx-sonner';
     <button (click)="toastRef.dismiss()">Close</button>
   `,
 })
-export class EventToastComponent {
+export class EventToast {
   protected readonly toastRef = inject(ToastRef);
 
   eventName = input.required<string>();
@@ -267,7 +267,7 @@ export class EventToastComponent {
 ```
 
 ```ts
-toast.custom(EventToastComponent, {
+toast.custom(EventToast, {
   componentProps: {
     eventName: 'Louvre Museum',
     onRevert: () => this.restoreEvent(),

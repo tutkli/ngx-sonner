@@ -1,8 +1,4 @@
-import {
-  getDefaultSwipeDirections,
-  getSwipe,
-  isSwipeOut,
-} from '../lib/internal/swipe';
+import { getDefaultSwipeDirections, getSwipe, isSwipeOut } from './swipe';
 
 describe('swipe', () => {
   it('should allow the directions towards the edges by default', () => {

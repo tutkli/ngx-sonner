@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { toast } from 'ngx-sonner';
-import { toastState } from '../lib/state';
-import { sleep } from './utils';
+import { sleep } from '../testing/render';
+import { toastState } from './state';
 
 @Component({
   selector: 'ngx-sonner-promise-test',
   template: 'Component',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class PromiseTestComponent {}
+class PromiseContent {}
 
 describe('toast.promise', () => {
   const settled = async () => {
@@ -62,13 +61,13 @@ describe('toast.promise', () => {
   it('should render components as messages', async () => {
     toast.promise(Promise.resolve(), {
       loading: 'Loading',
-      success: PromiseTestComponent,
-      description: PromiseTestComponent,
+      success: PromiseContent,
+      description: PromiseContent,
     });
 
     expect(await settled()).toMatchObject({
-      title: PromiseTestComponent,
-      description: PromiseTestComponent,
+      title: PromiseContent,
+      description: PromiseContent,
     });
   });
 

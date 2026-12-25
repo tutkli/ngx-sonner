@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { NgxSonnerToaster, ToasterProps, toast } from 'ngx-sonner';
 
 type ToastFn = (t: typeof toast) => void;
 
-export type ToastTestInputs = {
+export type ToasterHostInputs = {
   callback: ToastFn;
   dir?: ToasterProps['dir'];
   theme?: ToasterProps['theme'];
@@ -36,20 +36,19 @@ export type ToastTestInputs = {
     </ngx-sonner-toaster>
     <button data-testid="trigger" (click)="onClick()">Trigger</button>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ToasterTestComponent {
-  callback = input.required<ToastTestInputs['callback']>();
-  dir = input<ToasterProps['dir']>('auto');
-  theme = input<ToasterProps['theme']>('light');
-  closeButton = input<ToasterProps['closeButton']>(false);
-  duration = input<ToasterProps['duration']>(4000);
-  toastOptions = input<ToasterProps['toastOptions']>({});
-  containerAriaLabel = input<string>();
-  gap = input<ToasterProps['gap']>(14);
-  swipeDirections = input<ToasterProps['swipeDirections']>();
-  appendToBody = input<ToasterProps['appendToBody']>(true);
-  hotKey = input<ToasterProps['hotkey']>(['altKey', 'KeyT']);
+export class ToasterHost {
+  readonly callback = input.required<ToasterHostInputs['callback']>();
+  readonly dir = input<ToasterProps['dir']>('auto');
+  readonly theme = input<ToasterProps['theme']>('light');
+  readonly closeButton = input<ToasterProps['closeButton']>(false);
+  readonly duration = input<ToasterProps['duration']>(4000);
+  readonly toastOptions = input<ToasterProps['toastOptions']>({});
+  readonly containerAriaLabel = input<string>();
+  readonly gap = input<ToasterProps['gap']>(14);
+  readonly swipeDirections = input<ToasterProps['swipeDirections']>();
+  readonly appendToBody = input<ToasterProps['appendToBody']>(true);
+  readonly hotKey = input<ToasterProps['hotkey']>(['altKey', 'KeyT']);
 
   onClick() {
     this.callback()(toast);

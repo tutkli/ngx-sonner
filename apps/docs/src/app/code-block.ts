@@ -1,6 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -21,7 +20,7 @@ hljs.registerLanguage('xml', xml);
   selector: 'docs-code-block',
   template: `
     <div class="outerWrapper">
-      <button class="copyButton" (click)="onCopy()" aria-label="Copy code">
+      <button class="copyButton" (click)="copy()" aria-label="Copy code">
         @if (copying()) {
           <div>
             <svg
@@ -57,7 +56,7 @@ hljs.registerLanguage('xml', xml);
       </button>
 
       <div class="wrapper">
-        <div [class]="className() + ' root'">
+        <div class="hljs root">
           <code #codeElement></code>
         </div>
       </div>
@@ -126,44 +125,19 @@ hljs.registerLanguage('xml', xml);
       opacity: 1;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CodeBlockComponent {
+export class CodeBlock {
   private readonly clipboard = inject(Clipboard);
 
-  autodetect = input(true);
-  language = input('');
-  ignoreIllegals = input(true);
-  code = input.required<string>();
-  _class = input<string>('', { alias: 'class' });
+  readonly code = input.required<string>();
 
-  codeElement = viewChild.required<ElementRef<HTMLElement>>('codeElement');
+  protected readonly codeElement =
+    viewChild.required<ElementRef<HTMLElement>>('codeElement');
 
-  copying = signal(false);
-  cannotDetectLanguage = computed(
-    () => !this.autodetect() && !hljs.getLanguage(this.language())
+  protected readonly copying = signal(false);
+  private readonly highlightedCode = computed(
+    () => hljs.highlightAuto(this.code()).value
   );
-  className = computed(() =>
-    this.cannotDetectLanguage()
-      ? ''
-      : `hljs ${this.language()} ${this._class()}`
-  );
-  highlightedCode = computed(() => {
-    if (this.cannotDetectLanguage()) {
-      return this.escapeHtml(this.code());
-    }
-
-    if (this.autodetect()) {
-      const result = hljs.highlightAuto(this.code());
-      return result.value;
-    } else {
-      const result = hljs.highlight(this.code(), {
-        language: this.language(),
-        ignoreIllegals: this.ignoreIllegals(),
-      });
-      return result.value;
-    }
-  });
 
   constructor() {
     effect(() => {
@@ -171,20 +145,11 @@ export class CodeBlockComponent {
     });
   }
 
-  onCopy() {
+  protected copy() {
     this.clipboard.copy(this.code());
     this.copying.set(true);
     setTimeout(() => {
       this.copying.set(false);
     }, 2000);
-  }
-
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#x27;');
   }
 }

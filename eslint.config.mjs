@@ -31,7 +31,7 @@ export default defineConfig([
     ],
     processor: angular.processInlineTemplates,
     rules: {
-      '@angular-eslint/no-input-rename': 'off',
+      '@angular-eslint/prefer-signals': 'error',
     },
   },
   {

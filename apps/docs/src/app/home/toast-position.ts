@@ -1,11 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  model,
-} from '@angular/core';
+import { Component, computed, model } from '@angular/core';
 import { toast } from 'ngx-sonner';
-import { CodeBlockComponent } from './code-block.component';
+import { CodeBlock } from '../code-block';
 
 const positions = [
   'top-left',
@@ -19,9 +14,9 @@ const positions = [
 type Position = (typeof positions)[number];
 
 @Component({
-    selector: 'docs-position',
-    imports: [CodeBlockComponent],
-    template: `
+  selector: 'docs-toast-position',
+  imports: [CodeBlock],
+  template: `
     <div>
       <h2>Position</h2>
       <p>Swipe direction changes depending on the position.</p>
@@ -38,18 +33,17 @@ type Position = (typeof positions)[number];
       <docs-code-block [code]="positionSnippet()" />
     </div>
   `,
-    changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class PositionComponent {
-  protected positions = positions;
+export class ToastPosition {
+  protected readonly positions = positions;
 
-  position = model.required<Position>();
+  readonly position = model.required<Position>();
 
-  positionSnippet = computed(
+  protected readonly positionSnippet = computed(
     () => `<ngx-sonner-toaster position="${this.position()}" />`
   );
 
-  showToast(position: Position) {
+  protected showToast(position: Position) {
     const toastsAmount = document.querySelectorAll(
       '[data-sonner-toast]'
     ).length;

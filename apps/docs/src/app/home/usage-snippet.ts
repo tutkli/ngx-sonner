@@ -8,6 +8,6 @@ export const usageSnippet = `import { toast, NgxSonnerToaster } from 'ngx-sonner
     <button (click)="toast('My first toast')">Give me a toast</button>
   \`,
 })
-export class AppComponent {
+export class App {
   protected readonly toast = toast;
 }`;

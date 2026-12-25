@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ToastTypes } from './types';
 
 @Component({
@@ -60,8 +60,7 @@ import { ToastTypes } from './types';
     }
   `,
   host: { 'aria-hidden': 'true' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class IconComponent {
-  type = input<ToastTypes>('default');
+export class ToastIcon {
+  readonly type = input<ToastTypes>('default');
 }

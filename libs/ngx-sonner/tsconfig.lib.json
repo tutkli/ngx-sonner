@@ -9,5 +9,10 @@
     "compilationMode": "partial"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/tests/**", "src/test-setup.ts"]
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/*.browser.ts",
+    "src/testing/**",
+    "src/test-setup.ts"
+  ]
 }

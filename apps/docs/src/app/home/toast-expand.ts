@@ -1,16 +1,11 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  model,
-} from '@angular/core';
+import { Component, computed, model } from '@angular/core';
 import { toast } from 'ngx-sonner';
-import { CodeBlockComponent } from './code-block.component';
+import { CodeBlock } from '../code-block';
 
 @Component({
-    selector: 'docs-expand',
-    imports: [CodeBlockComponent],
-    template: `
+  selector: 'docs-toast-expand',
+  imports: [CodeBlock],
+  template: `
     <div>
       <h2>Expand</h2>
       <p>
@@ -35,23 +30,22 @@ import { CodeBlockComponent } from './code-block.component';
       <docs-code-block [code]="expandSnippet()" />
     </div>
   `,
-    changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class ExpandComponent {
-  expand = model.required<boolean>();
+export class ToastExpand {
+  readonly expand = model.required<boolean>();
 
-  expandSnippet = computed(
+  protected readonly expandSnippet = computed(
     () => `<ngx-sonner-toaster [expand]="${this.expand()}" />`
   );
 
-  expandToasts() {
+  protected expandToasts() {
     toast('Event has been created', {
       description: 'Monday, January 3rd at 6:00pm',
     });
     this.expand.set(true);
   }
 
-  collapseToasts() {
+  protected collapseToasts() {
     toast('Event has been created', {
       description: 'Monday, January 3rd at 6:00pm',
     });

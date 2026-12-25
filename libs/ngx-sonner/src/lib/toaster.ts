@@ -2,7 +2,6 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   afterRenderEffect,
   booleanAttribute,
-  ChangeDetectionStrategy,
   Component,
   computed,
   contentChild,
@@ -30,15 +29,15 @@ import { getOffsetStyles } from './internal/offset';
 import { createStacks, ToastHeights } from './internal/stacks';
 import { moveToTopLayer } from './internal/top-layer';
 import { toastState } from './state';
-import { ToastComponent } from './toast.component';
+import { Toast } from './toast';
 import { ToasterProps, ToastIconTemplates, ToastT } from './types';
 
 @Component({
   selector: 'ngx-sonner-toaster',
-  imports: [ToastComponent],
+  imports: [Toast],
   host: {
     '(document:keydown)': 'handleKeydown($event)',
-    '(document:visibilitychange)': 'handleVisibilityChange()',
+    '(document:visibilitychange)': 'updateDocumentHidden()',
     '(document:pointerup)': 'interacting.set(false)',
     '(document:pointercancel)': 'interacting.set(false)',
   },
@@ -54,13 +53,13 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
           containerAriaLabel() ?? 'Notifications ' + hotKeyLabel()
         "
         [tabIndex]="-1"
-        (focusin)="handleFocusIn($event)"
-        (focusout)="handleFocusOut($event)">
+        (focusin)="trackFocusIn($event)"
+        (focusout)="trackFocusOut($event)">
         @for (stack of visibleStacks(); track stack.position) {
           <ol
             #listRef
             [tabIndex]="-1"
-            [class]="_class()"
+            [class]="class()"
             data-sonner-toaster
             [attr.data-theme]="actualTheme()"
             [attr.dir]="dir() === 'auto' ? getDocumentDirection() : dir()"
@@ -68,8 +67,8 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
             [attr.data-x-position]="stack.position.split('-')[1]"
             (mouseenter)="expanded.set(true)"
             (mousemove)="expanded.set(true)"
-            (mouseleave)="handleMouseLeave()"
-            (pointerdown)="handlePointerDown($event)"
+            (mouseleave)="collapse()"
+            (pointerdown)="startInteraction($event)"
             [style.--front-toast-height.px]="stack.frontHeight"
             [style]="toasterStyles()">
             @for (
@@ -102,51 +101,84 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
       </section>
     }
   `,
-  styleUrl: 'toaster.component.css',
+  styleUrl: 'toaster.css',
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NgxSonnerToaster {
   protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  id = input<ToasterProps['id']>();
-  invert = input<ToasterProps['invert'], boolean | string>(false, {
+  readonly id = input<ToasterProps['id']>();
+  readonly invert = input<ToasterProps['invert'], boolean | string>(false, {
     transform: booleanAttribute,
   });
-  theme = input<ToasterProps['theme']>('light');
-  position = input<ToasterProps['position']>('bottom-right');
-  hotKey = input<ToasterProps['hotkey']>(['altKey', 'KeyT']);
-  richColors = input<ToasterProps['richColors'], boolean | string>(false, {
-    transform: booleanAttribute,
-  });
-  expand = input<ToasterProps['expand'], boolean | string>(false, {
-    transform: booleanAttribute,
-  });
-  duration = input<ToasterProps['duration'], number | string>(TOAST_LIFETIME, {
-    transform: numberAttribute,
-  });
-  visibleToasts = input<ToasterProps['visibleToasts'], number | string>(
-    VISIBLE_TOASTS_AMOUNT,
-    { transform: numberAttribute }
+  readonly theme = input<ToasterProps['theme']>('light');
+  readonly position = input<ToasterProps['position']>('bottom-right');
+  readonly hotKey = input<ToasterProps['hotkey']>(['altKey', 'KeyT']);
+  readonly richColors = input<ToasterProps['richColors'], boolean | string>(
+    false,
+    {
+      transform: booleanAttribute,
+    }
   );
-  closeButton = input<ToasterProps['closeButton'], boolean | string>(false, {
+  readonly expand = input<ToasterProps['expand'], boolean | string>(false, {
     transform: booleanAttribute,
   });
-  toastOptions = input<ToasterProps['toastOptions']>({});
-  gap = input<ToasterProps['gap'], number | string>(GAP, {
+  readonly duration = input<ToasterProps['duration'], number | string>(
+    TOAST_LIFETIME,
+    {
+      transform: numberAttribute,
+    }
+  );
+  readonly visibleToasts = input<
+    ToasterProps['visibleToasts'],
+    number | string
+  >(VISIBLE_TOASTS_AMOUNT, { transform: numberAttribute });
+  readonly closeButton = input<ToasterProps['closeButton'], boolean | string>(
+    false,
+    {
+      transform: booleanAttribute,
+    }
+  );
+  readonly toastOptions = input<ToasterProps['toastOptions']>({});
+  readonly gap = input<ToasterProps['gap'], number | string>(GAP, {
     transform: numberAttribute,
   });
-  offset = input<ToasterProps['offset']>(null);
-  mobileOffset = input<ToasterProps['mobileOffset']>(null);
-  swipeDirections = input<ToasterProps['swipeDirections']>();
-  dir = input<ToasterProps['dir']>(this.getDocumentDirection());
-  containerAriaLabel = input<ToasterProps['containerAriaLabel']>();
-  appendToBody = input<ToasterProps['appendToBody'], boolean | string>(true, {
-    transform: booleanAttribute,
-  });
-  _class = input('', { alias: 'class' });
-  _style = input<Record<string, string>>({}, { alias: 'style' });
+  readonly offset = input<ToasterProps['offset']>(null);
+  readonly mobileOffset = input<ToasterProps['mobileOffset']>(null);
+  readonly swipeDirections = input<ToasterProps['swipeDirections']>();
+  readonly dir = input<ToasterProps['dir']>(this.getDocumentDirection());
+  readonly containerAriaLabel = input<ToasterProps['containerAriaLabel']>();
+  readonly appendToBody = input<ToasterProps['appendToBody'], boolean | string>(
+    true,
+    {
+      transform: booleanAttribute,
+    }
+  );
+  readonly class = input('');
+  readonly style = input<Record<string, string>>({});
 
+  protected readonly loadingIcon = contentChild('loadingIcon', {
+    read: TemplateRef,
+  });
+  protected readonly successIcon = contentChild('successIcon', {
+    read: TemplateRef,
+  });
+  protected readonly errorIcon = contentChild('errorIcon', {
+    read: TemplateRef,
+  });
+  protected readonly warningIcon = contentChild('warningIcon', {
+    read: TemplateRef,
+  });
+  protected readonly infoIcon = contentChild('infoIcon', { read: TemplateRef });
+
+  protected readonly closeIcon = contentChild('closeIcon', {
+    read: TemplateRef,
+  });
+
+  private readonly containerRef =
+    viewChild<ElementRef<HTMLElement>>('containerRef');
+  private readonly listRefs =
+    viewChildren<ElementRef<HTMLOListElement>>('listRef');
   protected readonly toasts = computed(() =>
     toastState.toasts().filter(toast => toast.toasterId === this.id())
   );
@@ -193,24 +225,6 @@ export class NgxSonnerToaster {
       this.documentHidden()
   );
 
-  protected readonly loadingIcon = contentChild('loadingIcon', {
-    read: TemplateRef,
-  });
-  protected readonly successIcon = contentChild('successIcon', {
-    read: TemplateRef,
-  });
-  protected readonly errorIcon = contentChild('errorIcon', {
-    read: TemplateRef,
-  });
-  protected readonly warningIcon = contentChild('warningIcon', {
-    read: TemplateRef,
-  });
-  protected readonly infoIcon = contentChild('infoIcon', { read: TemplateRef });
-
-  protected readonly closeIcon = contentChild('closeIcon', {
-    read: TemplateRef,
-  });
-
   protected readonly iconTemplates = computed<ToastIconTemplates>(() => ({
     loading: this.loadingIcon(),
     success: this.successIcon(),
@@ -220,10 +234,6 @@ export class NgxSonnerToaster {
     close: this.closeIcon(),
   }));
 
-  private readonly containerRef =
-    viewChild<ElementRef<HTMLElement>>('containerRef');
-  private readonly listRefs =
-    viewChildren<ElementRef<HTMLOListElement>>('listRef');
   private lastFocusedElement: HTMLElement | null = null;
   private isFocusWithin = false;
 
@@ -235,7 +245,7 @@ export class NgxSonnerToaster {
     ...getOffsetStyles(this.offset(), this.mobileOffset()),
     '--width': `${TOAST_WIDTH}px`,
     '--gap': `${this.gap()}px`,
-    ...this._style(),
+    ...this.style(),
   }));
 
   constructor() {
@@ -252,7 +262,7 @@ export class NgxSonnerToaster {
     this.heights.update(heights => new Map(heights).set(id, height));
   }
 
-  protected handleFocusIn(event: FocusEvent) {
+  protected trackFocusIn(event: FocusEvent) {
     if (!this.isFocusWithin) {
       this.isFocusWithin = true;
       this.lastFocusedElement = event.relatedTarget as HTMLElement | null;
@@ -263,7 +273,7 @@ export class NgxSonnerToaster {
   }
 
   /** The focus stays in the toasts when the window loses it. */
-  protected handleFocusOut(event: FocusEvent) {
+  protected trackFocusOut(event: FocusEvent) {
     const container = event.currentTarget as HTMLElement;
     const nextElement = event.relatedTarget as HTMLElement | null;
     if (
@@ -303,7 +313,7 @@ export class NgxSonnerToaster {
     });
   }
 
-  protected handlePointerDown(event: MouseEvent) {
+  protected startInteraction(event: MouseEvent) {
     const isNotDismissible =
       event.target instanceof HTMLElement &&
       event.target.dataset['dismissible'] === 'false';
@@ -312,7 +322,7 @@ export class NgxSonnerToaster {
     this.interacting.set(true);
   }
 
-  protected handleMouseLeave() {
+  protected collapse() {
     if (!this.interacting()) {
       this.expanded.set(false);
     }
@@ -346,7 +356,7 @@ export class NgxSonnerToaster {
     this.listRefs()[index]?.nativeElement.focus();
   }
 
-  protected handleVisibilityChange() {
+  protected updateDocumentHidden() {
     this.documentHidden.set(document.hidden);
   }
 
