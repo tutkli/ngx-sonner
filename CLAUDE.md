@@ -36,6 +36,8 @@ CI runs the build, both sets of library tests and lint.
 
 **Rendering.** `NgxSonnerToaster` renders one `<ol>` per stack returned by `createStacks()` (`internal/stacks.ts`), which groups the toasts by position, with the toaster's own `position` first, and computes the offset of each one. The toaster passes its options down to `Toast`, whose host is the `<li>`, and there the per-toast options take priority.
 
+**Configuration.** The options of a toaster are resolved by `resolveSettings()` (`internal/settings.ts`): its inputs, then `provideSonner` (`provide-sonner.ts`), then the default values. A new option goes in `SonnerConfig`; it is also an input only if it usually changes between toasters or at runtime. These inputs have no default value, so that `undefined` falls back to the configuration. The rest of the code reads `settings()`, never the inputs.
+
 The `<section>` that contains the stacks is moved to the `<body>` (unless `appendToBody` is `false`) and shown as a manual popover, so that the toasts stay usable while a dialog hides the app root. It is moved to the top of the top layer whenever a toast is added (`internal/top-layer.ts`). Since Angular does not know that it was moved, the toaster removes it when destroyed. It is rendered even without toasts, because it is the live region that announces them. In tests, query the toasts from `document.body`.
 
 **Heights.** CSS fixes the height of mounted toasts, so `Toast` measures its content after rendering, whenever its toast changes and when the content changes its size (`ResizeObserver`), and emits `heightChange`. The toaster keeps the heights; a toast without one, and one that is closing, take up no space in the stack.
@@ -56,7 +58,7 @@ The components rendered inside a toast can inject `ToastRef` (`toast-ref.ts`), p
 - Components are standalone and `OnPush` (both the default, so they are not set) and signal-based (`input()`, `computed()`, `viewChild()`), with inline templates. Writable state derived from other signals uses `linkedSignal` rather than an `effect` that sets a signal. The library must work zoneless, which is the default for the docs app and the tests, so state that affects the view has to live in signals.
 - Guard browser-only APIs with `isPlatformBrowser`, as the toaster does.
 - Selector prefixes: `ngx-sonner` in the library, `docs` in the docs app.
-- Tests use `TestBed` through the `render` helper in `src/testing/render.ts` and the `ToasterHost` wrapper, with real timers (`sleep`). To test a toaster input that the wrapper does not expose, add it there.
+- Tests use `TestBed` through the `render` helper in `src/testing/render.ts` and the `renderToaster` helper in `src/testing/toaster-host.ts`, which sets its options with `provideSonner`, with real timers (`sleep`).
 - What jsdom cannot check (layout, real pointer events, the top layer) is tested in `*.browser.ts` files, which `pnpm test` does not run. They use the Chrome set in the `CHROME_BIN` environment variable or, without it, the one of `pnpm exec playwright install chromium`. The helpers in `src/testing/pointer.ts` send real mouse and touch input through the DevTools protocol.
 - `README.md` and `libs/ngx-sonner/README.md` share the same content; update both.
 

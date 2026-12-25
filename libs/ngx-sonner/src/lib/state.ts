@@ -13,6 +13,16 @@ import {
 
 let toastsCounter = 0;
 
+/** Inputs that a toast keeps when it is updated with the same component. */
+function getReusableInputs(
+  previous: Pick<ToastT, 'component' | 'title' | 'inputs'>,
+  next: Pick<ToastT, 'component' | 'title'>
+) {
+  const isSameComponent =
+    (previous.component ?? previous.title) === (next.component ?? next.title);
+  return isSameComponent ? previous.inputs : undefined;
+}
+
 function createToastState() {
   const toasts = signal<ActiveToast[]>([]);
   const removals = new Map<ToastT['id'], ReturnType<typeof setTimeout>>();
@@ -35,6 +45,7 @@ function createToastState() {
 
     const changes = {
       component: undefined,
+      inputs: undefined,
       ...rest,
       id,
       title,
@@ -49,7 +60,12 @@ function createToastState() {
       toasts.update(prev =>
         prev.map(toast => {
           if (toast.id !== id) return toast;
-          return toast.closing ? changes : { ...toast, ...changes };
+          if (toast.closing) return changes;
+          return {
+            ...toast,
+            ...changes,
+            inputs: changes.inputs ?? getReusableInputs(toast, changes),
+          };
         })
       );
     } else {
@@ -99,27 +115,45 @@ function createToastState() {
     removals.delete(id);
   }
 
-  function message(message: string | Type<unknown>, data?: ExternalToast) {
+  function message<C>(
+    message: string | Type<C>,
+    data?: ExternalToast<NoInfer<C>>
+  ) {
     return create({ ...data, type: 'default', message });
   }
 
-  function error(message: string | Type<unknown>, data?: ExternalToast) {
+  function error<C>(
+    message: string | Type<C>,
+    data?: ExternalToast<NoInfer<C>>
+  ) {
     return create({ ...data, type: 'error', message });
   }
 
-  function success(message: string | Type<unknown>, data?: ExternalToast) {
+  function success<C>(
+    message: string | Type<C>,
+    data?: ExternalToast<NoInfer<C>>
+  ) {
     return create({ ...data, type: 'success', message });
   }
 
-  function info(message: string | Type<unknown>, data?: ExternalToast) {
+  function info<C>(
+    message: string | Type<C>,
+    data?: ExternalToast<NoInfer<C>>
+  ) {
     return create({ ...data, type: 'info', message });
   }
 
-  function warning(message: string | Type<unknown>, data?: ExternalToast) {
+  function warning<C>(
+    message: string | Type<C>,
+    data?: ExternalToast<NoInfer<C>>
+  ) {
     return create({ ...data, type: 'warning', message });
   }
 
-  function loading(message: string | Type<unknown>, data?: ExternalToast) {
+  function loading<C>(
+    message: string | Type<C>,
+    data?: ExternalToast<NoInfer<C>>
+  ) {
     return create({ ...data, type: 'loading', message });
   }
 
@@ -163,6 +197,7 @@ function createToastState() {
       const resultDescription = await resolveOption(description, data);
       create({
         ...(id !== undefined && isOpen(id) ? {} : options),
+        inputs: options.inputs,
         description: resultDescription,
         ...(typeof content === 'object' ? content : { message: content }),
         ...(id === undefined ? {} : { id }),
@@ -189,7 +224,7 @@ function createToastState() {
     return id;
   }
 
-  function custom<T>(component: Type<T>, data?: ExternalToast) {
+  function custom<C>(component: Type<C>, data?: ExternalToast<NoInfer<C>>) {
     return create({ ...data, component });
   }
 
@@ -224,7 +259,10 @@ function createToastState() {
 export const toastState = createToastState();
 
 // bind this to the toast function
-function toastFunction(message: string | Type<unknown>, data?: ExternalToast) {
+function toastFunction<C>(
+  message: string | Type<C>,
+  data?: ExternalToast<NoInfer<C>>
+) {
   return toastState.create({
     message,
     ...data,

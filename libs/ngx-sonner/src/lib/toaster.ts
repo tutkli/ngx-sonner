@@ -19,18 +19,30 @@ import {
   viewChildren,
   ViewEncapsulation,
 } from '@angular/core';
-import {
-  GAP,
-  TOAST_LIFETIME,
-  TOAST_WIDTH,
-  VISIBLE_TOASTS_AMOUNT,
-} from './internal/constants';
+import { TOAST_WIDTH } from './internal/constants';
 import { getOffsetStyles } from './internal/offset';
+import { resolveSettings } from './internal/settings';
 import { createStacks, ToastHeights } from './internal/stacks';
 import { moveToTopLayer } from './internal/top-layer';
+import { injectSonnerConfig } from './provide-sonner';
 import { toastState } from './state';
 import { Toast } from './toast';
-import { ToasterProps, ToastIconTemplates, ToastT } from './types';
+import {
+  Position,
+  SonnerConfig,
+  Theme,
+  ToastIconTemplates,
+  ToastOptions,
+  ToastT,
+} from './types';
+
+function optionalBoolean(value: boolean | string | undefined) {
+  return value === undefined ? undefined : booleanAttribute(value);
+}
+
+function optionalNumber(value: number | string | undefined) {
+  return value === undefined ? undefined : numberAttribute(value);
+}
 
 @Component({
   selector: 'ngx-sonner-toaster',
@@ -50,7 +62,7 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
         aria-relevant="additions text"
         aria-atomic="false"
         [attr.aria-label]="
-          containerAriaLabel() ?? 'Notifications ' + hotKeyLabel()
+          settings().containerAriaLabel ?? 'Notifications ' + hotKeyLabel()
         "
         [tabIndex]="-1"
         (focusin)="trackFocusIn($event)"
@@ -62,7 +74,11 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
             [class]="class()"
             data-sonner-toaster
             [attr.data-theme]="actualTheme()"
-            [attr.dir]="dir() === 'auto' ? getDocumentDirection() : dir()"
+            [attr.dir]="
+              settings().dir === 'auto'
+                ? getDocumentDirection()
+                : settings().dir
+            "
             [attr.data-y-position]="stack.position.split('-')[0]"
             [attr.data-x-position]="stack.position.split('-')[1]"
             (mouseenter)="expanded.set(true)"
@@ -79,20 +95,13 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
               <li
                 ngx-sonner-toast
                 [toast]="item.toast"
-                [options]="toastOptions()"
+                [settings]="settings()"
                 [index]="index"
                 [offset]="item.offset"
                 [stackSize]="stack.toasts.length"
                 [position]="stack.position"
-                [visibleToasts]="visibleToasts()"
-                [duration]="duration()"
                 [expanded]="expanded()"
-                [expandByDefault]="expand()"
                 [paused]="paused()"
-                [swipeDirections]="swipeDirections()"
-                [invert]="invert()"
-                [richColors]="richColors()"
-                [closeButton]="closeButton()"
                 [iconTemplates]="iconTemplates()"
                 (heightChange)="setHeight(item.toast.id, $event)"></li>
             }
@@ -107,53 +116,17 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
 export class NgxSonnerToaster {
   protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  readonly id = input<ToasterProps['id']>();
-  readonly invert = input<ToasterProps['invert'], boolean | string>(false, {
-    transform: booleanAttribute,
-  });
-  readonly theme = input<ToasterProps['theme']>('light');
-  readonly position = input<ToasterProps['position']>('bottom-right');
-  readonly hotKey = input<ToasterProps['hotkey']>(['altKey', 'KeyT']);
-  readonly richColors = input<ToasterProps['richColors'], boolean | string>(
-    false,
-    {
-      transform: booleanAttribute,
-    }
-  );
-  readonly expand = input<ToasterProps['expand'], boolean | string>(false, {
-    transform: booleanAttribute,
-  });
-  readonly duration = input<ToasterProps['duration'], number | string>(
-    TOAST_LIFETIME,
-    {
-      transform: numberAttribute,
-    }
-  );
-  readonly visibleToasts = input<
-    ToasterProps['visibleToasts'],
-    number | string
-  >(VISIBLE_TOASTS_AMOUNT, { transform: numberAttribute });
-  readonly closeButton = input<ToasterProps['closeButton'], boolean | string>(
-    false,
-    {
-      transform: booleanAttribute,
-    }
-  );
-  readonly toastOptions = input<ToasterProps['toastOptions']>({});
-  readonly gap = input<ToasterProps['gap'], number | string>(GAP, {
-    transform: numberAttribute,
-  });
-  readonly offset = input<ToasterProps['offset']>(null);
-  readonly mobileOffset = input<ToasterProps['mobileOffset']>(null);
-  readonly swipeDirections = input<ToasterProps['swipeDirections']>();
-  readonly dir = input<ToasterProps['dir']>(this.getDocumentDirection());
-  readonly containerAriaLabel = input<ToasterProps['containerAriaLabel']>();
-  readonly appendToBody = input<ToasterProps['appendToBody'], boolean | string>(
-    true,
-    {
-      transform: booleanAttribute,
-    }
-  );
+  readonly id = input<string>();
+  readonly theme = input<Theme>();
+  readonly position = input<Position>();
+  readonly expand = input(undefined, { transform: optionalBoolean });
+  readonly richColors = input(undefined, { transform: optionalBoolean });
+  readonly closeButton = input(undefined, { transform: optionalBoolean });
+  readonly duration = input(undefined, { transform: optionalNumber });
+  readonly visibleToasts = input(undefined, { transform: optionalNumber });
+  /** Options for all the toasts, merged with those of `provideSonner`. */
+  readonly toastOptions = input<ToastOptions>();
+  readonly appendToBody = input(undefined, { transform: optionalBoolean });
   readonly class = input('');
   readonly style = input<Record<string, string>>({});
 
@@ -170,7 +143,6 @@ export class NgxSonnerToaster {
     read: TemplateRef,
   });
   protected readonly infoIcon = contentChild('infoIcon', { read: TemplateRef });
-
   protected readonly closeIcon = contentChild('closeIcon', {
     read: TemplateRef,
   });
@@ -179,6 +151,25 @@ export class NgxSonnerToaster {
     viewChild<ElementRef<HTMLElement>>('containerRef');
   private readonly listRefs =
     viewChildren<ElementRef<HTMLOListElement>>('listRef');
+
+  private readonly config = injectSonnerConfig();
+  protected readonly settings = computed(() =>
+    resolveSettings(this.config(), {
+      theme: this.theme(),
+      position: this.position(),
+      expand: this.expand(),
+      richColors: this.richColors(),
+      closeButton: this.closeButton(),
+      duration: this.duration(),
+      visibleToasts: this.visibleToasts(),
+      toastOptions: this.toastOptions(),
+      appendToBody: this.appendToBody(),
+    })
+  );
+  private readonly isAppendedToBody = computed(
+    () => this.settings().appendToBody
+  );
+
   protected readonly toasts = computed(() =>
     toastState.toasts().filter(toast => toast.toasterId === this.id())
   );
@@ -196,7 +187,12 @@ export class NgxSonnerToaster {
   });
 
   protected readonly stacks = computed(() =>
-    createStacks(this.toasts(), this.heights(), this.position(), this.gap())
+    createStacks(
+      this.toasts(),
+      this.heights(),
+      this.settings().position,
+      this.settings().gap
+    )
   );
 
   protected readonly visibleStacks = computed(() =>
@@ -210,7 +206,7 @@ export class NgxSonnerToaster {
   });
   private readonly prefersDark = signal(false);
   protected readonly actualTheme = computed(() => {
-    const theme = this.theme();
+    const { theme } = this.settings();
     if (theme !== 'system') return theme;
     return this.prefersDark() ? 'dark' : 'light';
   });
@@ -238,13 +234,13 @@ export class NgxSonnerToaster {
   private isFocusWithin = false;
 
   protected readonly hotKeyLabel = computed(() =>
-    this.hotKey().join('+').replace(/Key/g, '').replace(/Digit/g, '')
+    this.settings().hotKey.join('+').replace(/Key/g, '').replace(/Digit/g, '')
   );
 
   protected readonly toasterStyles = computed(() => ({
-    ...getOffsetStyles(this.offset(), this.mobileOffset()),
+    ...getOffsetStyles(this.settings().offset, this.settings().mobileOffset),
     '--width': `${TOAST_WIDTH}px`,
-    '--gap': `${this.gap()}px`,
+    '--gap': `${this.settings().gap}px`,
     ...this.style(),
   }));
 
@@ -331,7 +327,7 @@ export class NgxSonnerToaster {
   protected handleKeydown(event: KeyboardEvent) {
     if (this.toasts().length === 0) return;
 
-    const hotKey = this.hotKey();
+    const hotKey = this.settings().hotKey;
     const isHotkeyPressed =
       hotKey.length > 0 &&
       hotKey.every(key => (event as never)[key] || event.code === key);
@@ -372,7 +368,7 @@ export class NgxSonnerToaster {
     afterRenderEffect({
       write: () => {
         container = this.containerRef()?.nativeElement;
-        const parent = this.appendToBody() ? body : host;
+        const parent = this.isAppendedToBody() ? body : host;
         this.newestToastId();
         if (!container) return;
 
@@ -395,7 +391,7 @@ export class NgxSonnerToaster {
     );
   }
 
-  protected getDocumentDirection(): ToasterProps['dir'] {
+  protected getDocumentDirection(): SonnerConfig['dir'] {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return 'ltr';
     }
@@ -404,9 +400,9 @@ export class NgxSonnerToaster {
 
     if (!dirAttribute || dirAttribute === 'auto') {
       return window.getComputedStyle(document.documentElement)
-        .direction as ToasterProps['dir'];
+        .direction as SonnerConfig['dir'];
     }
 
-    return dirAttribute as ToasterProps['dir'];
+    return dirAttribute as SonnerConfig['dir'];
   }
 }

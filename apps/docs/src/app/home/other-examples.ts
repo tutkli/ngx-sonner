@@ -80,7 +80,7 @@ export class OtherExamples {
     {
       name: 'Headless',
       snippet: `toast.custom(HeadlessToast, {
-  componentProps: {
+  inputs: {
     eventName: 'Louvre Museum'
   }
 })
@@ -93,20 +93,20 @@ close() {
 }`,
       action: () => {
         toast.custom(HeadlessToast, {
-          componentProps: { eventName: 'Louvre Museum' },
+          inputs: { eventName: 'Louvre Museum' },
         });
       },
     },
     {
       name: 'Custom with properties',
       snippet: `toast.warning(MultilineToast, {
-  componentProps: {
+  inputs: {
     message: 'This is <br />multiline message',
   }
 })`,
       action: () => {
         toast.warning(MultilineToast, {
-          componentProps: {
+          inputs: {
             message: 'This is <br />multiline message',
           },
         });

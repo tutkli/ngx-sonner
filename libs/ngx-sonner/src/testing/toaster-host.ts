@@ -1,56 +1,39 @@
 import { Component, input } from '@angular/core';
-import { NgxSonnerToaster, ToasterProps, toast } from 'ngx-sonner';
+import {
+  NgxSonnerToaster,
+  provideSonner,
+  SonnerConfig,
+  toast,
+} from 'ngx-sonner';
+import { render } from './render';
 
 type ToastFn = (t: typeof toast) => void;
 
-export type ToasterHostInputs = {
-  callback: ToastFn;
-  dir?: ToasterProps['dir'];
-  theme?: ToasterProps['theme'];
-  closeButton?: ToasterProps['closeButton'];
-  duration?: ToasterProps['duration'];
-  toastOptions?: ToasterProps['toastOptions'];
-  containerAriaLabel?: string;
-  gap?: ToasterProps['gap'];
-  swipeDirections?: ToasterProps['swipeDirections'];
-  appendToBody?: ToasterProps['appendToBody'];
-  hotKey?: ToasterProps['hotkey'];
-};
+export type ToasterHostOptions = SonnerConfig & { callback?: ToastFn };
 
 @Component({
   selector: 'ngx-sonner-test',
   imports: [NgxSonnerToaster],
   template: `
-    <ngx-sonner-toaster
-      [dir]="dir()"
-      [theme]="theme()"
-      [closeButton]="closeButton()"
-      [duration]="duration()"
-      [toastOptions]="toastOptions()"
-      [containerAriaLabel]="containerAriaLabel()"
-      [gap]="gap()"
-      [swipeDirections]="swipeDirections()"
-      [appendToBody]="appendToBody()"
-      [hotKey]="hotKey()">
+    <ngx-sonner-toaster>
       <ng-template #successIcon><b class="custom-success"></b></ng-template>
     </ngx-sonner-toaster>
-    <button data-testid="trigger" (click)="onClick()">Trigger</button>
+    <button data-testid="trigger" (click)="callback()(toast)">Trigger</button>
   `,
 })
-export class ToasterHost {
-  readonly callback = input.required<ToasterHostInputs['callback']>();
-  readonly dir = input<ToasterProps['dir']>('auto');
-  readonly theme = input<ToasterProps['theme']>('light');
-  readonly closeButton = input<ToasterProps['closeButton']>(false);
-  readonly duration = input<ToasterProps['duration']>(4000);
-  readonly toastOptions = input<ToasterProps['toastOptions']>({});
-  readonly containerAriaLabel = input<string>();
-  readonly gap = input<ToasterProps['gap']>(14);
-  readonly swipeDirections = input<ToasterProps['swipeDirections']>();
-  readonly appendToBody = input<ToasterProps['appendToBody']>(true);
-  readonly hotKey = input<ToasterProps['hotkey']>(['altKey', 'KeyT']);
+class ToasterHost {
+  readonly callback = input.required<ToastFn>();
 
-  onClick() {
-    this.callback()(toast);
-  }
+  protected readonly toast = toast;
+}
+
+/** Renders a toaster with the options, and a button that runs the callback. */
+export function renderToaster({
+  callback = () => undefined,
+  ...config
+}: ToasterHostOptions = {}) {
+  return render(ToasterHost, {
+    inputs: { callback },
+    providers: [provideSonner(config)],
+  });
 }

@@ -1,12 +1,10 @@
 import { noop } from 'rxjs';
-import { render, sleep } from '../testing/render';
-import { ToasterHost, ToasterHostInputs } from '../testing/toaster-host';
+import { sleep } from '../testing/render';
+import { renderToaster, ToasterHostOptions } from '../testing/toaster-host';
 import { toastState } from './state';
 
-async function setup(inputs: ToasterHostInputs) {
-  const { click, query, ...rest } = await render(ToasterHost, {
-    inputs,
-  });
+async function setup(options: ToasterHostOptions) {
+  const { click, query, ...rest } = await renderToaster(options);
   const trigger = () => click(query('[data-testid="trigger"]'));
 
   return { trigger, query, ...rest };
