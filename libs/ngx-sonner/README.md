@@ -328,8 +328,6 @@ You can change the default icons by providing a template for each of them inside
 </ngx-sonner-toaster>
 ```
 
-> The `loading-icon`, `success-icon`, `error-icon`, `info-icon` and `warning-icon` attributes are deprecated. An icon provided that way is only visible in one toast at a time.
-
 ### Close button
 
 Add a close button to all toasts that shows on hover by adding the `closeButton` prop.

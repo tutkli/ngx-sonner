@@ -7,7 +7,11 @@ import tseslint from 'typescript-eslint';
 const selectorRules = (elementPrefix, attributePrefix) => ({
   '@angular-eslint/component-selector': [
     'error',
-    { type: 'element', prefix: elementPrefix, style: 'kebab-case' },
+    {
+      type: ['element', 'attribute'],
+      prefix: elementPrefix,
+      style: 'kebab-case',
+    },
   ],
   '@angular-eslint/directive-selector': [
     'error',

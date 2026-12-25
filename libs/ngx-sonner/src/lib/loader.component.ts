@@ -1,14 +1,9 @@
-import {
-  booleanAttribute,
-  ChangeDetectionStrategy,
-  Component,
-  input,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 @Component({
   selector: 'ngx-sonner-loader',
   template: `
-    <div class="sonner-loading-wrapper" [attr.data-visible]="isVisible()">
+    <div class="sonner-loading-wrapper" data-visible="true">
       <div class="sonner-spinner">
         @for (_ of bars; track $index) {
           <div class="sonner-loading-bar"></div>
@@ -19,6 +14,5 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoaderComponent {
-  isVisible = input.required({ transform: booleanAttribute });
-  bars = Array(12).fill(0);
+  protected readonly bars = Array(12).fill(0);
 }

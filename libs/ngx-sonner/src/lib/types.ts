@@ -293,26 +293,6 @@ export type ToastClassnames = {
 
 type ToastTypeClasses = Partial<Record<ToastTypes, string>>;
 
-export type ToastProps = {
-  toast: ToastT;
-  index: number;
-  offset: number;
-  stackSize: number;
-  expanded: boolean;
-  invert: boolean;
-  position: Position;
-  visibleToasts: number;
-  expandByDefault: boolean;
-  closeButton: boolean;
-  interacting: boolean;
-  cancelButtonStyle: string;
-  actionButtonStyle: string;
-  duration: number | null;
-  descriptionClass: string;
-  classes: ToastClassnames;
-  unstyled: boolean;
-};
-
 /**
  * Templates that replace the default icon of each toast type.
  */

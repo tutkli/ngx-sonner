@@ -5,19 +5,18 @@ import {
   Component,
   computed,
   contentChild,
+  DestroyRef,
   ElementRef,
   inject,
   input,
   linkedSignal,
   numberAttribute,
-  OnDestroy,
   PLATFORM_ID,
   signal,
   TemplateRef,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { IconComponent } from './icon.component';
 import {
   GAP,
   TOAST_LIFETIME,
@@ -26,14 +25,16 @@ import {
   VISIBLE_TOASTS_AMOUNT,
 } from './internal/constants';
 import { createStacks, ToastHeights } from './internal/stacks';
-import { LoaderComponent } from './loader.component';
 import { toastState } from './state';
 import { ToastComponent } from './toast.component';
-import { Theme, ToasterProps, ToastIconTemplates, ToastT } from './types';
+import { ToasterProps, ToastIconTemplates, ToastT } from './types';
 
 @Component({
   selector: 'ngx-sonner-toaster',
-  imports: [ToastComponent, IconComponent, LoaderComponent],
+  imports: [ToastComponent],
+  host: {
+    '(document:keydown)': 'handleKeydown($event)',
+  },
   template: `
     @if (isBrowser && toasts().length > 0) {
       <section
@@ -66,46 +67,24 @@ import { Theme, ToasterProps, ToastIconTemplates, ToastT } from './types';
               track item.toast.id;
               let index = $index
             ) {
-              @let toast = item.toast;
-              <ngx-sonner-toast
+              <li
+                ngx-sonner-toast
+                [toast]="item.toast"
+                [options]="toastOptions()"
                 [index]="index"
-                [toast]="toast"
                 [offset]="item.offset"
                 [stackSize]="stack.toasts.length"
-                (heightChange)="setHeight(toast.id, $event)"
-                (closing)="deleteHeight(toast.id)"
-                [invert]="invert()"
+                [position]="stack.position"
                 [visibleToasts]="visibleToasts()"
-                [closeButton]="closeButton()"
-                [interacting]="interacting()"
-                [position]="position()"
-                [expandByDefault]="expand()"
+                [duration]="duration()"
                 [expanded]="expanded()"
-                [actionButtonStyle]="toastOptions().actionButtonStyle"
-                [cancelButtonStyle]="toastOptions().cancelButtonStyle"
-                [style]="toastOptions().style ?? {}"
+                [expandByDefault]="expand()"
+                [interacting]="interacting()"
+                [invert]="invert()"
+                [closeButton]="closeButton()"
                 [iconTemplates]="iconTemplates()"
-                [class]="toastOptions().class ?? ''"
-                [descriptionClass]="toastOptions().descriptionClass ?? ''"
-                [classes]="toastOptions().classes ?? {}"
-                [duration]="toastOptions().duration ?? duration()"
-                [unstyled]="toastOptions().unstyled ?? false">
-                <ng-content select="[loading-icon]" loading-icon>
-                  <ngx-sonner-loader [isVisible]="toast.type === 'loading'" />
-                </ng-content>
-                <ng-content select="[success-icon]" success-icon>
-                  <ngx-sonner-icon type="success" />
-                </ng-content>
-                <ng-content select="[error-icon]" error-icon>
-                  <ngx-sonner-icon type="error" />
-                </ng-content>
-                <ng-content select="[warning-icon]" warning-icon>
-                  <ngx-sonner-icon type="warning" />
-                </ng-content>
-                <ng-content select="[info-icon]" info-icon>
-                  <ngx-sonner-icon type="info" />
-                </ng-content>
-              </ngx-sonner-toast>
+                (heightChange)="setHeight(item.toast.id, $event)"
+                (closing)="deleteHeight(item.toast.id)"></li>
             }
           </ol>
         }
@@ -116,7 +95,7 @@ import { Theme, ToasterProps, ToastIconTemplates, ToastT } from './types';
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class NgxSonnerToaster implements OnDestroy {
+export class NgxSonnerToaster {
   protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly toasts = toastState.toasts;
@@ -161,28 +140,38 @@ export class NgxSonnerToaster implements OnDestroy {
     },
   });
 
-  stacks = computed(() =>
+  protected readonly stacks = computed(() =>
     createStacks(this.toasts(), this.heights(), this.position())
   );
 
-  expanded = linkedSignal<ToastT[], boolean>({
+  protected readonly expanded = linkedSignal<ToastT[], boolean>({
     source: this.toasts,
     computation: (toasts, previous) =>
       toasts.length > 1 && (previous?.value ?? false),
   });
-  actualTheme = linkedSignal({
-    source: this.theme,
-    computation: newTheme => this.getActualTheme(newTheme),
+  private readonly prefersDark = signal(false);
+  protected readonly actualTheme = computed(() => {
+    const theme = this.theme();
+    if (theme !== 'system') return theme;
+    return this.prefersDark() ? 'dark' : 'light';
   });
-  interacting = signal(false);
+  protected readonly interacting = signal(false);
 
-  loadingIcon = contentChild('loadingIcon', { read: TemplateRef });
-  successIcon = contentChild('successIcon', { read: TemplateRef });
-  errorIcon = contentChild('errorIcon', { read: TemplateRef });
-  warningIcon = contentChild('warningIcon', { read: TemplateRef });
-  infoIcon = contentChild('infoIcon', { read: TemplateRef });
+  protected readonly loadingIcon = contentChild('loadingIcon', {
+    read: TemplateRef,
+  });
+  protected readonly successIcon = contentChild('successIcon', {
+    read: TemplateRef,
+  });
+  protected readonly errorIcon = contentChild('errorIcon', {
+    read: TemplateRef,
+  });
+  protected readonly warningIcon = contentChild('warningIcon', {
+    read: TemplateRef,
+  });
+  protected readonly infoIcon = contentChild('infoIcon', { read: TemplateRef });
 
-  iconTemplates = computed<ToastIconTemplates>(() => ({
+  protected readonly iconTemplates = computed<ToastIconTemplates>(() => ({
     loading: this.loadingIcon(),
     success: this.successIcon(),
     error: this.errorIcon(),
@@ -190,15 +179,15 @@ export class NgxSonnerToaster implements OnDestroy {
     info: this.infoIcon(),
   }));
 
-  listRef = viewChild<ElementRef<HTMLOListElement>>('listRef');
-  lastFocusedElementRef = signal<HTMLElement | null>(null);
-  isFocusWithinRef = signal(false);
+  private readonly listRef = viewChild<ElementRef<HTMLOListElement>>('listRef');
+  private lastFocusedElement: HTMLElement | null = null;
+  private isFocusWithin = false;
 
-  hotKeyLabel = computed(() =>
+  protected readonly hotKeyLabel = computed(() =>
     this.hotKey().join('+').replace(/Key/g, '').replace(/Digit/g, '')
   );
 
-  toasterStyles = computed(() => ({
+  protected readonly toasterStyles = computed(() => ({
     '--offset':
       typeof this.offset() === 'number'
         ? `${this.offset()}px`
@@ -209,30 +198,18 @@ export class NgxSonnerToaster implements OnDestroy {
   }));
 
   constructor() {
-    if (!this.isBrowser) {
-      toastState.reset();
-    } else {
-      document.addEventListener('keydown', this.handleKeydown);
-      window
-        .matchMedia('(prefers-color-scheme: dark)')
-        .addEventListener('change', this.handleThemePreferenceChange);
-    }
-  }
-
-  ngOnDestroy() {
     if (this.isBrowser) {
-      document.removeEventListener('keydown', this.handleKeydown);
-      window
-        .matchMedia('(prefers-color-scheme: dark)')
-        .removeEventListener('change', this.handleThemePreferenceChange);
+      this.trackColorScheme();
+    } else {
+      toastState.reset();
     }
   }
 
-  setHeight(id: ToastT['id'], height: number) {
+  protected setHeight(id: ToastT['id'], height: number) {
     this.heights.update(heights => new Map(heights).set(id, height));
   }
 
-  deleteHeight(id: ToastT['id']) {
+  protected deleteHeight(id: ToastT['id']) {
     this.heights.update(heights => {
       const next = new Map(heights);
       next.delete(id);
@@ -240,35 +217,33 @@ export class NgxSonnerToaster implements OnDestroy {
     });
   }
 
-  handleBlur(event: FocusEvent) {
+  protected handleBlur(event: FocusEvent) {
     if (
-      this.isFocusWithinRef() &&
+      this.isFocusWithin &&
       !(event.target as HTMLOListElement).contains(
         event.relatedTarget as HTMLElement
       )
     ) {
-      this.isFocusWithinRef.set(false);
-      if (this.lastFocusedElementRef()) {
-        this.lastFocusedElementRef()?.focus({ preventScroll: true });
-        this.lastFocusedElementRef.set(null);
-      }
+      this.isFocusWithin = false;
+      this.lastFocusedElement?.focus({ preventScroll: true });
+      this.lastFocusedElement = null;
     }
   }
 
-  handleFocus(event: FocusEvent) {
+  protected handleFocus(event: FocusEvent) {
     const isNotDismissible =
       event.target instanceof HTMLElement &&
       event.target.dataset['dismissible'] === 'false';
 
     if (isNotDismissible) return;
 
-    if (!this.isFocusWithinRef()) {
-      this.isFocusWithinRef.set(true);
-      this.lastFocusedElementRef.set(event.relatedTarget as HTMLElement);
+    if (!this.isFocusWithin) {
+      this.isFocusWithin = true;
+      this.lastFocusedElement = event.relatedTarget as HTMLElement | null;
     }
   }
 
-  handlePointerDown(event: MouseEvent) {
+  protected handlePointerDown(event: MouseEvent) {
     const isNotDismissible =
       event.target instanceof HTMLElement &&
       event.target.dataset['dismissible'] === 'false';
@@ -277,13 +252,13 @@ export class NgxSonnerToaster implements OnDestroy {
     this.interacting.set(true);
   }
 
-  handleMouseLeave() {
+  protected handleMouseLeave() {
     if (!this.interacting()) {
       this.expanded.set(false);
     }
   }
 
-  private handleKeydown = (event: KeyboardEvent) => {
+  protected handleKeydown(event: KeyboardEvent) {
     const listRef = this.listRef()?.nativeElement;
     if (!listRef) return;
 
@@ -303,30 +278,20 @@ export class NgxSonnerToaster implements OnDestroy {
     ) {
       this.expanded.set(false);
     }
-  };
-
-  private handleThemePreferenceChange = ({ matches }: MediaQueryListEvent) => {
-    if (this.theme() === 'system') {
-      this.actualTheme.set(matches ? 'dark' : 'light');
-    }
-  };
-
-  private getActualTheme(theme: Theme): Theme {
-    if (theme !== 'system') {
-      return theme;
-    }
-
-    if (this.isBrowser) {
-      const prefersDark = window.matchMedia?.(
-        '(prefers-color-scheme: dark)'
-      ).matches;
-      return prefersDark ? 'dark' : 'light';
-    }
-
-    return 'light';
   }
 
-  getDocumentDirection(): ToasterProps['dir'] {
+  private trackColorScheme() {
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => this.prefersDark.set(query.matches);
+
+    update();
+    query.addEventListener('change', update);
+    inject(DestroyRef).onDestroy(() =>
+      query.removeEventListener('change', update)
+    );
+  }
+
+  protected getDocumentDirection(): ToasterProps['dir'] {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       return 'ltr';
     }
