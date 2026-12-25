@@ -81,7 +81,14 @@ code {
   border-radius: 6px;
 }
 
-p code {
+li {
+  margin: 6px 0;
+  color: var(--gray12);
+  line-height: 25px;
+}
+
+p code,
+li code {
   line-height: 1;
   background: var(--gray3);
 }

@@ -53,4 +53,11 @@ export const GUIDE_PAGES: GuidePageInfo[] = [
     description: 'Functions, components, options and types of ngx-sonner.',
     load: () => import('./api').then(m => m.ApiPage),
   },
+  {
+    path: 'migration',
+    title: 'Migration to version 4',
+    description:
+      'Changes needed to update from version 3, by hand or with a coding agent.',
+    load: () => import('./migration').then(m => m.MigrationPage),
+  },
 ];
