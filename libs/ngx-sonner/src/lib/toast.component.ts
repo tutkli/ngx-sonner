@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   ElementRef,
+  forwardRef,
   inject,
   input,
   linkedSignal,
@@ -20,6 +21,7 @@ import { SWIPE_THRESHOLD } from './internal/constants';
 import { ToastTimer } from './internal/toast-timer';
 import { LoaderComponent } from './loader.component';
 import { toastState } from './state';
+import { ToastRef } from './toast-ref';
 import {
   ActiveToast,
   Position,
@@ -34,6 +36,9 @@ import {
     NgTemplateOutlet,
     IconComponent,
     LoaderComponent,
+  ],
+  providers: [
+    { provide: ToastRef, useExisting: forwardRef(() => ToastComponent) },
   ],
   host: {
     'data-sonner-toast': '',
@@ -161,7 +166,7 @@ import {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ToastComponent implements OnDestroy {
+export class ToastComponent implements ToastRef, OnDestroy {
   toast = input.required<ActiveToast>();
   /** Options of the toaster, which those of the toast override. */
   options = input.required<ToastOptions>();
@@ -301,6 +306,17 @@ export class ToastComponent implements OnDestroy {
     this.timer.stop();
   }
 
+  get id() {
+    return this.toast().id;
+  }
+
+  dismiss() {
+    const toast = this.toast();
+    if (toast.closing) return;
+    this.close();
+    toast.onDismiss?.(toast);
+  }
+
   private close() {
     toastState.dismiss(this.toast().id);
   }
@@ -338,8 +354,7 @@ export class ToastComponent implements OnDestroy {
     // Remove only if threshold is met
     if (Math.abs(this.swipeAmount() ?? 0) >= SWIPE_THRESHOLD) {
       this.swipeOut.set(true);
-      this.toast().onDismiss?.(this.toast());
-      this.close();
+      this.dismiss();
       return;
     }
 
@@ -368,9 +383,8 @@ export class ToastComponent implements OnDestroy {
   }
 
   protected onCloseButtonClick() {
-    if (this.removed() || this.loading() || !this.toast().dismissible) return;
-    this.close();
-    this.toast().onDismiss?.(this.toast());
+    if (this.loading() || !this.toast().dismissible) return;
+    this.dismiss();
   }
 
   protected onCancelClick(event: MouseEvent) {

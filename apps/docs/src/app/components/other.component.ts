@@ -86,15 +86,18 @@ export class OtherComponent {
     },
     {
       name: 'Headless',
-      snippet: `toast.custom(HeadlessToast)
-
-// With props:
-toast.custom(HeadlessToastComponent, {
+      snippet: `toast.custom(HeadlessToastComponent, {
   componentProps: {
     eventName: 'Louvre Museum'
   }
 })
-  `,
+
+// Inside HeadlessToastComponent:
+toastRef = inject(ToastRef);
+
+close() {
+  this.toastRef.dismiss();
+}`,
       action: () => {
         toast.custom(TestComponent, {
           componentProps: { eventName: 'Louvre Museum' },

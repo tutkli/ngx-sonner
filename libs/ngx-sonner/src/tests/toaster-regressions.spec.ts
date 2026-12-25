@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   effect,
+  inject,
+  input,
   PLATFORM_ID,
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { NgxSonnerToaster, toast } from 'ngx-sonner';
+import { NgxSonnerToaster, toast, ToastRef } from 'ngx-sonner';
 import { toastState } from '../lib/state';
 import {
   ToasterTestComponent,
@@ -26,6 +28,23 @@ import { render, sleep } from './utils';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class IconTemplatesTestComponent {}
+
+@Component({
+  selector: 'ngx-sonner-toast-ref-test',
+  template: `
+    <button class="revert" (click)="revert()">{{ toastRef.id }}</button>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ToastRefTestComponent {
+  protected readonly toastRef = inject(ToastRef);
+  onRevert = input<() => void>();
+
+  protected revert() {
+    this.onRevert()?.();
+    this.toastRef.dismiss();
+  }
+}
 
 function setup(inputs: Partial<ToastTestInputs> = {}) {
   return render(ToasterTestComponent, {
@@ -228,6 +247,49 @@ describe('Toaster regressions', () => {
 
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describe('ToastRef', () => {
+    it('should close only the toast of the component', async () => {
+      const { container, query, click } = await setup();
+      const onDismiss = vi.fn();
+      const onRevert = vi.fn();
+
+      toast('Other', { duration: Infinity });
+      toast.custom(ToastRefTestComponent, {
+        id: 'custom',
+        componentProps: { onRevert },
+        onDismiss,
+      });
+      await sleep(50);
+      expect(query('.revert')?.textContent).toBe('custom');
+      await click(query('.revert'));
+      await click(query('.revert'));
+
+      const element = query('.revert')?.closest('li');
+      expect(element?.dataset['removed']).toBe('true');
+      expect(getToast(container, 'Other').dataset['removed']).toBe('false');
+      expect(onRevert).toHaveBeenCalled();
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(onDismiss.mock.calls[0][0].id).toBe('custom');
+      await vi.waitFor(() => expect(query('.revert')).toBeNull(), 2000);
+    });
+
+    it.each(['title', 'description', 'icon'])(
+      'should be available in a component used as %s',
+      async slot => {
+        const { query, click } = await setup();
+        const component = ToastRefTestComponent;
+
+        if (slot === 'title') toast(component);
+        else toast('With component', { [slot]: component });
+        await sleep(50);
+        await click(query('.revert'));
+
+        const element = query('.revert')?.closest('li');
+        expect(element?.dataset['removed']).toBe('true');
+      }
+    );
   });
 
   describe('loading', () => {

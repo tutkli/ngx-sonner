@@ -41,6 +41,8 @@ CI runs the build, the library tests and lint.
 
 Every toast is closed with `toastState.dismiss()`, called by `ToastComponent` (timer, swipe, buttons) and by `toast.dismiss()`. It marks the toast as `closing`, which starts the exit animation, and removes it from the state after `TIME_BEFORE_UNMOUNT`, even if no toaster is rendered. Calling `toast()` with its `id` in the meantime keeps it open. `onDismiss` and `onAutoClose` are called by `ToastComponent`, so `toast.dismiss()` does not call them.
 
+The components rendered inside a toast can inject `ToastRef` (`toast-ref.ts`), provided by `ToastComponent`. Its `dismiss()` does call `onDismiss`, like the close button.
+
 **Styling is driven by data attributes and CSS variables.** The components set `data-*` attributes (`data-mounted`, `data-removed`, `data-expanded`...) and variables (`--offset`, `--toasts-before`, `--swipe-amount`...), and `toaster.component.css` implements all positioning, stacking and animation from them. It uses `ViewEncapsulation.None`, so its rules are global. Consumers can override the defaults through `--ngx-sonner-*` variables, so new themeable values should follow the same `var(--ngx-sonner-<name>, <default>)` pattern. Values such as `TIME_BEFORE_UNMOUNT` in `internal/constants.ts` must stay in sync with the CSS.
 
 **Custom icons** are `ng-template`s (`#successIcon`, `#loadingIcon`...) that the toaster queries and passes to each toast through `iconTemplates`. `ToastComponent` renders the default icon of the types without a template.

@@ -60,6 +60,7 @@ export class AppComponent {
     - [Loading](#loading)
     - [Custom component](#custom-component)
     - [Headless](#headless)
+    - [Interacting with the toast from a component](#interacting-with-the-toast-from-a-component)
     - [Dynamic position](#dynamic-position)
   - [Other](#other)
     - [Updating a toast](#updating-a-toast)
@@ -211,26 +212,50 @@ toast(CustomComponent);
 You can use `toast.custom()` to render an unstyled toast with a custom component while maintaining the functionality.
 
 ```ts
+import { CustomComponent } from './custom.component';
+
+toast.custom(CustomComponent);
+```
+
+#### Interacting with the toast from a component
+
+The components rendered inside a toast can inject `ToastRef` to close it with `dismiss()`, which also calls `onDismiss`. It has the `id` of the toast too, in case you want to update it.
+
+Use `componentProps` to set the inputs of the component. They can be functions, which lets you react to what happens inside it.
+
+```ts
+import { Component, inject, input } from '@angular/core';
+import { ToastRef } from 'ngx-sonner';
+
 @Component({
-  selector: 'app-custom',
+  selector: 'app-event-toast',
   template: `
-    <div>
-      This is a custom component
-      <button (click)="toastClick()">close</button>
-    </div>
+    <p>{{ eventName() }} has been deleted</p>
+    <button (click)="revert()">Revert</button>
+    <button (click)="toastRef.dismiss()">Close</button>
   `,
 })
-export class CustomComponent {
-  toastClick() {
-    console.log('Hello world!');
+export class EventToastComponent {
+  protected readonly toastRef = inject(ToastRef);
+
+  eventName = input.required<string>();
+  onRevert = input.required<() => void>();
+
+  revert() {
+    this.onRevert()();
+    this.toastRef.dismiss();
   }
 }
 ```
 
 ```ts
-import { CustomComponent } from './custom.component';
-
-toast.custom(CustomComponent);
+toast.custom(EventToastComponent, {
+  componentProps: {
+    eventName: 'Louvre Museum',
+    onRevert: () => this.restoreEvent(),
+  },
+  onDismiss: () => console.log('Closed'),
+});
 ```
 
 #### Dynamic position
@@ -261,7 +286,7 @@ toast.success('Toast has been updated', {
 
 #### On Close Callback
 
-You can pass `onDismiss` and `onAutoClose` callbacks to each toast. `onDismiss` gets fired when either the close button gets clicked or the toast is swiped. `onAutoClose` fires when the toast disappears automatically after it's timeout (duration prop).
+You can pass `onDismiss` and `onAutoClose` callbacks to each toast. `onDismiss` gets fired when the close button gets clicked, the toast is swiped or a component inside it calls `ToastRef.dismiss()`. `onAutoClose` fires when the toast disappears automatically after it's timeout (duration prop).
 
 ```ts
 toast('Event has been created', {
