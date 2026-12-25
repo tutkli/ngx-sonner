@@ -11,7 +11,8 @@
     "build:docs": "ng build docs",
     "lint": "ng lint",
     "prettify": "prettier --write .",
-    "test": "ng test ngx-sonner"
+    "test": "ng test ngx-sonner",
+    "test:browser": "ng test ngx-sonner --configuration=browser"
   },
   "dependencies": {
     "@angular/cdk": "^22.3.5",
@@ -29,10 +30,12 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
     "@eslint/js": "^10.0.1",
+    "@vitest/browser-playwright": "^5.1.2",
     "angular-eslint": "^22.9.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "prettier-plugin-organize-imports": "^4.3.0",
     "typescript": "~6.0.3",

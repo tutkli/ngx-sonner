@@ -18,11 +18,12 @@ pnpm build                # build library and docs
 pnpm build:lib            # build only the library, into dist/libs/ngx-sonner
 pnpm test                 # library tests (Vitest); watches in a terminal, add --watch=false to run once
 pnpm test --filter="custom duration"   # tests whose name matches
+pnpm test:browser         # tests in a real Chromium; see Conventions
 pnpm lint                 # ESLint for both projects
 pnpm prettify             # Prettier, also organizes imports; rewrites the whole repo
 ```
 
-CI runs the build, the library tests and lint.
+CI runs the build, both sets of library tests and lint.
 
 ## Architecture
 
@@ -55,6 +56,7 @@ The components rendered inside a toast can inject `ToastRef` (`toast-ref.ts`), p
 - Guard browser-only APIs with `isPlatformBrowser`, as the toaster does.
 - Selector prefixes: `ngx-sonner` in the library, `docs` in the docs app.
 - Tests use `TestBed` through the `render` helper in `tests/utils.ts` and the `ToasterTestComponent` wrapper, with real timers (`sleep`). To test a toaster input that the wrapper does not expose, add it there.
+- What jsdom cannot check (layout, real pointer events, the top layer) is tested in `tests/browser/*.browser.ts`, which `pnpm test` does not run. They use the Chrome set in the `CHROME_BIN` environment variable or, without it, the one of `pnpm exec playwright install chromium`. The helpers in `tests/browser/pointer.ts` send real mouse and touch input through the DevTools protocol.
 - `README.md` and `libs/ngx-sonner/README.md` share the same content; update both.
 
 ## Releases

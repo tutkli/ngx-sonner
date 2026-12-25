@@ -34,6 +34,15 @@
             "tsConfig": "libs/ngx-sonner/tsconfig.spec.json",
             "setupFiles": ["libs/ngx-sonner/src/test-setup.ts"],
             "isolate": true
+          },
+          "configurations": {
+            "browser": {
+              "browsers": ["chromium"],
+              "headless": true,
+              "browserViewport": "1024x768",
+              "include": ["**/*.browser.ts"],
+              "setupFiles": []
+            }
           }
         },
         "lint": {
