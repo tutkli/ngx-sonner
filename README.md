@@ -74,6 +74,9 @@ export class AppComponent {
   - [Close button](#close-button)
   - [Rich colors](#rich-colors)
   - [Custom offset](#custom-offset)
+  - [Gap](#gap)
+  - [Swipe directions](#swipe-directions)
+  - [Several toasters](#several-toasters)
   - [Duration](#duration)
   - [Keyboard focus](#keyboard-focus)
   - [Accessible label](#accessible-label)
@@ -375,10 +378,45 @@ You can make error and success state more colorful by adding the `richColors` pr
 
 ### Custom offset
 
-Offset from the edges of the screen.
+Offset from the edges of the screen, `32px` by default. Use `mobileOffset` for screens up to 600px wide, where the default is `16px`.
 
 ```html
-<ngx-sonner-toaster offset="80px" />
+<ngx-sonner-toaster offset="80px" mobileOffset="24px" />
+```
+
+Both can be different on each side. The sides you leave out keep the default offset.
+
+```html
+<ngx-sonner-toaster [offset]="{ top: 80, right: '5vw' }" />
+```
+
+### Gap
+
+Distance in pixels between the toasts when they are expanded, 14 by default.
+
+```html
+<ngx-sonner-toaster gap="8" />
+```
+
+### Swipe directions
+
+Toasts can be swiped towards the edges next to them: down or to the right with the default position. Use `swipeDirections` to change it.
+
+```html
+<ngx-sonner-toaster [swipeDirections]="['left', 'right']" />
+```
+
+### Several toasters
+
+Give an `id` to a toaster to render only the toasts with that `toasterId`. The toasts without a `toasterId` are rendered by the toasters without an `id`.
+
+```html
+<ngx-sonner-toaster />
+<ngx-sonner-toaster id="editor" position="top-center" />
+```
+
+```ts
+toast('Draft saved', { toasterId: 'editor' });
 ```
 
 ### Duration

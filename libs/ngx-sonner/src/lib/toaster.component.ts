@@ -21,9 +21,9 @@ import {
   GAP,
   TOAST_LIFETIME,
   TOAST_WIDTH,
-  VIEWPORT_OFFSET,
   VISIBLE_TOASTS_AMOUNT,
 } from './internal/constants';
+import { getOffsetStyles } from './internal/offset';
 import { createStacks, ToastHeights } from './internal/stacks';
 import { toastState } from './state';
 import { ToastComponent } from './toast.component';
@@ -34,6 +34,7 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
   imports: [ToastComponent],
   host: {
     '(document:keydown)': 'handleKeydown($event)',
+    '(document:visibilitychange)': 'handleVisibilityChange()',
   },
   template: `
     @if (isBrowser && toasts().length > 0) {
@@ -60,6 +61,7 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
             (mouseleave)="handleMouseLeave()"
             (pointerdown)="handlePointerDown($event)"
             (pointerup)="interacting.set(false)"
+            (pointercancel)="interacting.set(false)"
             [style.--front-toast-height.px]="stack.frontHeight"
             [style]="toasterStyles()">
             @for (
@@ -79,7 +81,8 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
                 [duration]="duration()"
                 [expanded]="expanded()"
                 [expandByDefault]="expand()"
-                [interacting]="interacting()"
+                [paused]="paused()"
+                [swipeDirections]="swipeDirections()"
                 [invert]="invert()"
                 [closeButton]="closeButton()"
                 [iconTemplates]="iconTemplates()"
@@ -97,8 +100,7 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
 export class NgxSonnerToaster {
   protected readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  protected readonly toasts = toastState.toasts;
-
+  id = input<ToasterProps['id']>();
   invert = input<ToasterProps['invert'], boolean | string>(false, {
     transform: booleanAttribute,
   });
@@ -122,11 +124,20 @@ export class NgxSonnerToaster {
     transform: booleanAttribute,
   });
   toastOptions = input<ToasterProps['toastOptions']>({});
+  gap = input<ToasterProps['gap'], number | string>(GAP, {
+    transform: numberAttribute,
+  });
   offset = input<ToasterProps['offset']>(null);
+  mobileOffset = input<ToasterProps['mobileOffset']>(null);
+  swipeDirections = input<ToasterProps['swipeDirections']>();
   dir = input<ToasterProps['dir']>(this.getDocumentDirection());
   containerAriaLabel = input<ToasterProps['containerAriaLabel']>();
   _class = input('', { alias: 'class' });
   _style = input<Record<string, string>>({}, { alias: 'style' });
+
+  protected readonly toasts = computed(() =>
+    toastState.toasts().filter(toast => toast.toasterId === this.id())
+  );
 
   private readonly heights = linkedSignal<ToastT[], ToastHeights>({
     source: this.toasts,
@@ -139,7 +150,7 @@ export class NgxSonnerToaster {
   });
 
   protected readonly stacks = computed(() =>
-    createStacks(this.toasts(), this.heights(), this.position())
+    createStacks(this.toasts(), this.heights(), this.position(), this.gap())
   );
 
   protected readonly expanded = linkedSignal<ToastT[], boolean>({
@@ -154,6 +165,10 @@ export class NgxSonnerToaster {
     return this.prefersDark() ? 'dark' : 'light';
   });
   protected readonly interacting = signal(false);
+  private readonly documentHidden = signal(this.isBrowser && document.hidden);
+  protected readonly paused = computed(
+    () => this.expanded() || this.interacting() || this.documentHidden()
+  );
 
   protected readonly loadingIcon = contentChild('loadingIcon', {
     read: TemplateRef,
@@ -186,12 +201,9 @@ export class NgxSonnerToaster {
   );
 
   protected readonly toasterStyles = computed(() => ({
-    '--offset':
-      typeof this.offset() === 'number'
-        ? `${this.offset()}px`
-        : (this.offset() ?? `${VIEWPORT_OFFSET}`),
+    ...getOffsetStyles(this.offset(), this.mobileOffset()),
     '--width': `${TOAST_WIDTH}px`,
-    '--gap': `${GAP}px`,
+    '--gap': `${this.gap()}px`,
     ...this._style(),
   }));
 
@@ -268,6 +280,10 @@ export class NgxSonnerToaster {
     ) {
       this.expanded.set(false);
     }
+  }
+
+  protected handleVisibilityChange() {
+    this.documentHidden.set(document.hidden);
   }
 
   private trackColorScheme() {

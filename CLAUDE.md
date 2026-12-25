@@ -29,7 +29,7 @@ CI runs the build, the library tests and lint.
 **State is a module-level singleton, not an Angular service.** `state.ts` creates `toastState`, holding the `toasts` signal, and exports `toast`, a function with the type variants (`success`, `promise`, `custom`...) attached through `Object.assign`. This lets `toast()` be called outside any injection context. Consequences:
 
 - A new `toast.*` method must be added to `createToastState()`'s return value and to the `Object.assign` call.
-- Every `NgxSonnerToaster` instance reads the same state, so toasts created before the toaster exists are rendered once it does. On the server the toaster renders no toasts and its constructor calls `toastState.reset()`, since the state is shared between requests.
+- Every `NgxSonnerToaster` instance reads the same state and renders the toasts whose `toasterId` is its `id`, so toasts created before the toaster exists are rendered once it does. On the server the toaster renders no toasts and its constructor calls `toastState.reset()`, since the state is shared between requests.
 - `create()` reads its own signals with `untracked`, so that `toast()` can be called inside an `effect`.
 - `toastState` is internal: `index.ts` lists the public API explicitly. Tests import it by relative path and must call `toastState.reset()` between cases.
 
@@ -37,13 +37,13 @@ CI runs the build, the library tests and lint.
 
 **Heights.** CSS fixes the height of mounted toasts, so `ToastComponent` measures its content after rendering and whenever its toast changes, and emits `heightChange`. The toaster keeps the heights; a toast without one, and one that is closing, take up no space in the stack.
 
-**Toast lifecycle.** Calling `toast()` with an existing `id` replaces only that toast object in the state. `ToastComponent` restarts its `ToastTimer` (`internal/toast-timer.ts`) when its toast changes, so the other toasts must keep their identity; promise toasts use the same path to go from loading to success/error. The timer is paused while the toaster is expanded or being interacted with.
+**Toast lifecycle.** Calling `toast()` with an existing `id` replaces only that toast object in the state. `ToastComponent` restarts its `ToastTimer` (`internal/toast-timer.ts`) when its toast changes, so the other toasts must keep their identity; promise toasts use the same path to go from loading to success/error. The timer is paused while the toaster is expanded or being interacted with, or the page is hidden.
 
 Every toast is closed with `toastState.dismiss()`, called by `ToastComponent` (timer, swipe, buttons) and by `toast.dismiss()`. It marks the toast as `closing`, which starts the exit animation, and removes it from the state after `TIME_BEFORE_UNMOUNT`, even if no toaster is rendered. Calling `toast()` with its `id` in the meantime keeps it open. `onDismiss` and `onAutoClose` are called by `ToastComponent`, so `toast.dismiss()` does not call them.
 
 The components rendered inside a toast can inject `ToastRef` (`toast-ref.ts`), provided by `ToastComponent`. Its `dismiss()` does call `onDismiss`, like the close button.
 
-**Styling is driven by data attributes and CSS variables.** The components set `data-*` attributes (`data-mounted`, `data-removed`, `data-expanded`...) and variables (`--offset`, `--toasts-before`, `--swipe-amount`...), and `toaster.component.css` implements all positioning, stacking and animation from them. It uses `ViewEncapsulation.None`, so its rules are global. Consumers can override the defaults through `--ngx-sonner-*` variables, so new themeable values should follow the same `var(--ngx-sonner-<name>, <default>)` pattern. Values such as `TIME_BEFORE_UNMOUNT` in `internal/constants.ts` must stay in sync with the CSS.
+**Styling is driven by data attributes and CSS variables.** The components set `data-*` attributes (`data-mounted`, `data-removed`, `data-expanded`...) and variables (`--offset`, `--toasts-before`, `--swipe-amount-x`...), and `toaster.component.css` implements all positioning, stacking and animation from them. It uses `ViewEncapsulation.None`, so its rules are global. Consumers can override the defaults through `--ngx-sonner-*` variables, so new themeable values should follow the same `var(--ngx-sonner-<name>, <default>)` pattern. Values such as `TIME_BEFORE_UNMOUNT` in `internal/constants.ts` must stay in sync with the CSS.
 
 **Custom icons** are `ng-template`s (`#successIcon`, `#loadingIcon`...) that the toaster queries and passes to each toast through `iconTemplates`. `ToastComponent` renders the default icon of the types without a template.
 

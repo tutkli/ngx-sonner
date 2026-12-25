@@ -9,7 +9,7 @@ const toastAt = (id: number, position?: Position, closing = false) => ({
 
 describe('createStacks', () => {
   it('should include the default position without toasts', () => {
-    expect(createStacks([], new Map(), 'top-left')).toEqual([
+    expect(createStacks([], new Map(), 'top-left', 14)).toEqual([
       { position: 'top-left', toasts: [], frontHeight: undefined },
     ]);
   });
@@ -18,7 +18,8 @@ describe('createStacks', () => {
     const stacks = createStacks(
       [toastAt(3, 'top-left'), toastAt(2), toastAt(1, 'bottom-right')],
       new Map(),
-      'bottom-right'
+      'bottom-right',
+      14
     );
 
     expect(
@@ -40,11 +41,26 @@ describe('createStacks', () => {
         [2, 50],
         [1, 60],
       ]),
-      'bottom-right'
+      'bottom-right',
+      14
     );
 
     expect(stack.frontHeight).toBe(50);
     expect(stack.toasts.map(({ offset }) => offset)).toEqual([0, 0, 64]);
+  });
+
+  it('should leave the gap between the toasts', () => {
+    const [stack] = createStacks(
+      [toastAt(2), toastAt(1)],
+      new Map([
+        [2, 50],
+        [1, 60],
+      ]),
+      'bottom-right',
+      0
+    );
+
+    expect(stack.toasts.map(({ offset }) => offset)).toEqual([0, 50]);
   });
 
   it('should skip the toasts without a height', () => {
@@ -54,7 +70,8 @@ describe('createStacks', () => {
         [3, 50],
         [1, 60],
       ]),
-      'bottom-right'
+      'bottom-right',
+      14
     );
 
     expect(stack.frontHeight).toBe(50);

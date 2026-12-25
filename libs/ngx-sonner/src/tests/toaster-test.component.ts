@@ -11,6 +11,8 @@ export type ToastTestInputs = {
   duration?: ToasterProps['duration'];
   toastOptions?: ToasterProps['toastOptions'];
   containerAriaLabel?: string;
+  gap?: ToasterProps['gap'];
+  swipeDirections?: ToasterProps['swipeDirections'];
 };
 
 @Component({
@@ -23,7 +25,9 @@ export type ToastTestInputs = {
       [closeButton]="closeButton()"
       [duration]="duration()"
       [toastOptions]="toastOptions()"
-      [containerAriaLabel]="containerAriaLabel()">
+      [containerAriaLabel]="containerAriaLabel()"
+      [gap]="gap()"
+      [swipeDirections]="swipeDirections()">
       <ng-template #successIcon><b class="custom-success"></b></ng-template>
     </ngx-sonner-toaster>
     <button data-testid="trigger" (click)="onClick()">Trigger</button>
@@ -38,6 +42,8 @@ export class ToasterTestComponent {
   duration = input<ToasterProps['duration']>(4000);
   toastOptions = input<ToasterProps['toastOptions']>({});
   containerAriaLabel = input<string>();
+  gap = input<ToasterProps['gap']>(14);
+  swipeDirections = input<ToasterProps['swipeDirections']>();
 
   onClick() {
     this.callback()(toast);

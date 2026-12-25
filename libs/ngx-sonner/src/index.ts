@@ -3,9 +3,11 @@ export { ToastRef } from './lib/toast-ref';
 export { NgxSonnerToaster } from './lib/toaster.component';
 export type {
   ExternalToast,
+  Offset,
   Position,
   PromiseData,
   PromiseT,
+  SwipeDirection,
   Theme,
   ToastClassnames,
   ToastIconTemplates,
