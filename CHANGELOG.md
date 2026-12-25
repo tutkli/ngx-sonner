@@ -1,3 +1,62 @@
+## [4.0.0](https://github.com/tutkli/ngx-sonner/compare/v3.2.0...v4.0.0) (2026-12-25)
+
+See the [migration guide](https://tutkli.github.io/ngx-sonner/migration), which includes a prompt for coding agents.
+
+### ⚠ BREAKING CHANGES
+
+* Angular 22 or later is required. Projects on Angular 19 to 21 can stay on 3.2 ([#53](https://github.com/tutkli/ngx-sonner/pull/53))
+* The `hotKey`, `offset`, `dir`, `invert` and `containerAriaLabel` inputs of the toaster are removed. Set them with `provideSonner()` ([#65](https://github.com/tutkli/ngx-sonner/pull/65))
+* The `componentProps` option is replaced with `inputs`. The components used as `icon` or `description` no longer receive them ([#65](https://github.com/tutkli/ngx-sonner/pull/65))
+* The `ToasterProps` type is replaced with `SonnerConfig`, where every option is optional and `hotkey` is `hotKey` ([#65](https://github.com/tutkli/ngx-sonner/pull/65))
+* `toastState`, `HeightT`, `ToastToDismiss` and `ToastProps` are no longer exported. Use the functions of `toast`, such as `toast.dismiss()` to close every toast and `toast.getToasts()` to read the open ones ([#55](https://github.com/tutkli/ngx-sonner/pull/55))
+* The `loading-icon`, `success-icon`, `error-icon`, `info-icon` and `warning-icon` attributes are removed. Use an `ng-template` with `#loadingIcon`, `#successIcon`, `#errorIcon`, `#infoIcon` or `#warningIcon` ([#56](https://github.com/tutkli/ngx-sonner/pull/56))
+* The `delete` option is removed. Use `toast.dismiss(id)` ([#57](https://github.com/tutkli/ngx-sonner/pull/57))
+* `toast.dismiss()` plays the exit animation, so the toasts stay in the DOM for 200 ms. Wait for it in the tests that check that a toast is closed ([#57](https://github.com/tutkli/ngx-sonner/pull/57))
+* Loading toasts no longer close automatically. Update them, dismiss them or set their `duration` ([#57](https://github.com/tutkli/ngx-sonner/pull/57))
+* The toasts are rendered at the end of the body, so they no longer inherit the styles of the elements around the toaster. Set the `--ngx-sonner-*` variables on `:root` or `body`, or set `appendToBody` to `false` ([#61](https://github.com/tutkli/ngx-sonner/pull/61))
+* The `ngx-sonner-toast` element is removed. Use the `[data-sonner-toast]` selector ([#56](https://github.com/tutkli/ngx-sonner/pull/56))
+* The `data-rich-colors` attribute is set on each toast instead of on the list. Update the custom CSS that relies on it ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+* The `--offset` and `--mobile-offset` variables are split by side, such as `--offset-top`, and `--swipe-amount` into `--swipe-amount-x` and `--swipe-amount-y`. Use the `offset` and `mobileOffset` options to change the offsets ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* The vertical offset on mobile is 16px instead of 20px. Use `mobileOffset` to change it ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* The toasts can also be swiped to the sides they are next to, and a slow swipe has to move them 45px instead of 20px. Use `swipeDirections` to limit the directions ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* `actionButtonStyle` and `cancelButtonStyle` of a toast override those of `toastOptions`. Remove them from the toast to keep the ones of `toastOptions` ([#56](https://github.com/tutkli/ngx-sonner/pull/56))
+* The toasts no longer have `role="status"` nor `aria-live`, which is now set on their container, rendered even without toasts. Important toasts have `role="alert"`. Use `[data-sonner-toast]` to select the toasts ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Calling `toast()` with the `id` of a toast that is closing does not keep its previous options. Pass them again ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* A promise resolved with an `Error` shows the `error` message. Resolve it with another value to show the `success` one ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+
+### Features
+
+* Add `provideSonner()` to set the default options of the toasters, for the application or for a component ([#65](https://github.com/tutkli/ngx-sonner/pull/65))
+* Check the types of the `inputs` of components with signal inputs ([#65](https://github.com/tutkli/ngx-sonner/pull/65))
+* Add `ToastRef`, which the components inside a toast can inject to close it and read its id ([#58](https://github.com/tutkli/ngx-sonner/pull/58)), closes [#29](https://github.com/tutkli/ngx-sonner/issues/29) [#35](https://github.com/tutkli/ngx-sonner/issues/35)
+* Show new toasts over open dialogs, and add `appendToBody` ([#61](https://github.com/tutkli/ngx-sonner/pull/61)), closes [#27](https://github.com/tutkli/ngx-sonner/issues/27)
+* Animate `toast.dismiss()` ([#57](https://github.com/tutkli/ngx-sonner/pull/57)), closes [#28](https://github.com/tutkli/ngx-sonner/issues/28)
+* Add `swipeDirections`, and dismiss the toasts with a short quick swipe ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* Add `gap` and `mobileOffset`, and accept an offset per side ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* Support several toasters, with the `id` of the toaster and the `toasterId` of the toasts ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* Pause the timers while the page is hidden ([#59](https://github.com/tutkli/ngx-sonner/pull/59))
+* Accept toast options and async functions in `success` and `error` of `toast.promise()`, and a function as its `description` ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+* Add `toast.getToasts()`, which returns the open toasts ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+* Add `richColors` per toast, the `#closeIcon` template, `closeButton` and `closeButtonAriaLabel` in `toastOptions`, and the `icon` and `content` classes ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+* Follow the direction of the document when it changes ([#65](https://github.com/tutkli/ngx-sonner/pull/65))
+
+### Bug Fixes
+
+* Return the focus and collapse the toasts when leaving them with the keyboard, and pause the timer of a toast focused with it ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Focus the newest toast with the shortcut, and allow an empty `hotKey` to disable it ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Prevent the focus on the toasts that are not visible, and hide the decorative icons from assistive technologies ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Resume the timers when a toast is removed while it is pressed ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Collapse the toasts after dragging out of one that cannot be swiped ([#68](https://github.com/tutkli/ngx-sonner/pull/68))
+* Measure the toasts again when their content changes ([#55](https://github.com/tutkli/ngx-sonner/pull/55), [#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Replace the component of a custom toast that is updated with a message ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Support components as `success` and `error` of a promise, and keep the options of the promise toasts without a loading message ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+* Show the error thrown by the function passed to `toast.promise()` ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Respect the `duration` of a loading toast that reuses the one of a settled promise ([#68](https://github.com/tutkli/ngx-sonner/pull/68))
+* Call `onDismiss` only once when the close button is clicked twice ([#57](https://github.com/tutkli/ngx-sonner/pull/57))
+* Apply the `loader` class ([#60](https://github.com/tutkli/ngx-sonner/pull/60))
+* Fix the background of the cancel button in the dark theme ([#63](https://github.com/tutkli/ngx-sonner/pull/63))
+* Include the license in the package ([#68](https://github.com/tutkli/ngx-sonner/pull/68))
+
 ## [3.2.0](https://github.com/tutkli/ngx-sonner/compare/v3.1.0...v3.2.0) (2026-12-25)
 
 ### Features
