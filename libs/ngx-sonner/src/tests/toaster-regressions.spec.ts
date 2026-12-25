@@ -23,6 +23,7 @@ import { render, sleep } from './utils';
     <ngx-sonner-toaster>
       <ng-template #successIcon><b class="custom-success"></b></ng-template>
       <ng-template #loadingIcon><b class="custom-loading"></b></ng-template>
+      <ng-template #closeIcon><b class="custom-close"></b></ng-template>
     </ngx-sonner-toaster>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -524,6 +525,68 @@ describe('Toaster regressions', () => {
       await sleep(50);
 
       expect(getToast(container, 'First').dataset['expanded']).toBe('true');
+    });
+  });
+
+  describe('options', () => {
+    it('should render the custom icon of the close button', async () => {
+      const { query } = await render(IconTemplatesTestComponent);
+
+      toast('With close button', { closeButton: true });
+      await sleep(50);
+
+      expect(query('[data-close-button] .custom-close')).not.toBeNull();
+      expect(query('[data-close-button] svg')).toBeNull();
+    });
+
+    it('should configure the close button through toastOptions', async () => {
+      const { container } = await setup({
+        toastOptions: { closeButton: true, closeButtonAriaLabel: 'Cerrar' },
+      });
+
+      toast('Closable');
+      toast('Fixed', { closeButton: false });
+      await sleep(50);
+
+      const buttonOf = (text: string) =>
+        getToast(container, text).querySelector('[data-close-button]');
+      expect(buttonOf('Closable')?.getAttribute('aria-label')).toBe('Cerrar');
+      expect(buttonOf('Fixed')).toBeNull();
+    });
+
+    it('should give priority to the rich colors of the toast', async () => {
+      const { container } = await render(NgxSonnerToaster, {
+        inputs: { richColors: true },
+      });
+
+      toast.success('Default');
+      toast.success('Plain', { richColors: false });
+      await sleep(50);
+
+      const richColorsOf = (text: string) =>
+        getToast(container, text).dataset['richColors'];
+      expect(richColorsOf('Default')).toBe('true');
+      expect(richColorsOf('Plain')).toBe('false');
+    });
+
+    it('should apply the classes of the icon, loader and content', async () => {
+      const { query } = await setup({
+        toastOptions: { classes: { icon: 'icon', content: 'content' } },
+      });
+
+      toast.loading('Loading', { classes: { icon: 'own', loader: 'loader' } });
+      await sleep(50);
+
+      expect(query('[data-icon].icon.own .loader')).not.toBeNull();
+      expect(query('[data-content].content')).not.toBeNull();
+    });
+
+    it('should return the toasts that are open', () => {
+      const id = toast('Closing');
+      toast('Open');
+      toast.dismiss(id);
+
+      expect(toast.getToasts().map(({ title }) => title)).toEqual(['Open']);
     });
   });
 
