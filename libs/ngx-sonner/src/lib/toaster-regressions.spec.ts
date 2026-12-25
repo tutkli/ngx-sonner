@@ -683,6 +683,36 @@ describe('Toaster regressions', () => {
     });
   });
 
+  describe('settled promises', () => {
+    it('should close after the duration of a later loading toast', async () => {
+      const { queryByText } = await setup();
+
+      const id = toast.promise(Promise.resolve(), {
+        loading: 'Saving',
+        success: 'Saved',
+      });
+      await vi.waitFor(() => expect(queryByText('Saved')).not.toBeNull());
+      toast.loading('Syncing', { id, duration: 100 });
+      await vi.waitFor(() => expect(queryByText('Syncing')).not.toBeNull());
+
+      await vi.waitFor(() => expect(queryByText('Syncing')).toBeNull());
+    });
+
+    it('should stay open when its loading message is updated', async () => {
+      const { queryByText } = await setup();
+
+      const id = toast.promise(new Promise(() => undefined), {
+        loading: 'Saving',
+        success: 'Saved',
+        duration: 100,
+      });
+      toast.loading('Still saving', { id });
+      await sleep(500);
+
+      expect(queryByText('Still saving')).not.toBeNull();
+    });
+  });
+
   it('should not render toasts on the server', async () => {
     const { container } = await render(NgxSonnerToaster, {
       providers: [{ provide: PLATFORM_ID, useValue: 'server' }],

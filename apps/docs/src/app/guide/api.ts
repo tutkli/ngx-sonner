@@ -139,7 +139,8 @@ export class ApiPage {
       name: 'dismissible',
       type: 'boolean',
       default: 'true',
-      description: 'Whether the toast can be swiped to close it.',
+      description:
+        'Whether the user can close the toast by swiping it or with the close and cancel buttons. If it is false, those buttons do nothing, and onClick of cancel is not called.',
     },
     {
       name: 'richColors',

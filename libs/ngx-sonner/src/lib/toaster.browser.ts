@@ -73,10 +73,14 @@ async function getToast(text: string) {
   return element;
 }
 
+/** Waits for the animations, except for the endless one of the loader. */
 async function settle() {
   await sleep(50);
   await Promise.allSettled(
-    document.getAnimations().map(animation => animation.finished)
+    document
+      .getAnimations()
+      .filter(({ effect }) => effect?.getComputedTiming().endTime !== Infinity)
+      .map(animation => animation.finished)
   );
 }
 
@@ -214,6 +218,27 @@ describe('Toaster in a browser', () => {
       await moveMouse({ x: 5, y: 5 });
       await vi.waitFor(() => expect(front.dataset['expanded']).toBe('false'));
     });
+
+    it.each([
+      { name: 'not dismissible', options: { dismissible: false } },
+      { name: 'loading', options: { type: 'loading' } },
+    ] as const)(
+      'should collapse after dragging out of a toast that is $name',
+      async ({ options }) => {
+        await setup();
+
+        for (const message of ['Back', 'Front']) {
+          toastState.create({ message, ...options });
+        }
+        const front = await getToast('Front');
+        const title = front.querySelector('[data-title]') as HTMLElement;
+        await moveMouse(getCenter(title));
+        await vi.waitFor(() => expect(front.dataset['expanded']).toBe('true'));
+        await dragWithMouse(getCenter(title), { x: -500, y: -400 });
+
+        await vi.waitFor(() => expect(front.dataset['expanded']).toBe('false'));
+      }
+    );
 
     it('should keep the toast at the offset of the toaster', async () => {
       await setup();

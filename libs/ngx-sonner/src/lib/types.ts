@@ -108,7 +108,8 @@ export type ToastT = {
    */
   closeButton?: boolean;
   /**
-   * If `false`, it'll prevent the user from dismissing the toast by swiping.
+   * If `false`, the user cannot close the toast by swiping it, and its close
+   * and cancel buttons do nothing. The action button still closes it.
    *
    * @default true
    */

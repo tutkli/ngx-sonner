@@ -18,6 +18,7 @@
           "options": {
             "tsConfig": "libs/ngx-sonner/tsconfig.lib.json",
             "outputPath": "dist/libs/ngx-sonner",
+            "assets": [{ "glob": "LICENSE", "input": "." }],
             "allowedNonPeerDependencies": ["tslib"]
           },
           "configurations": {

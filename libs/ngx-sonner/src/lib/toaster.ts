@@ -50,8 +50,8 @@ function optionalNumber(value: number | string | undefined) {
   host: {
     '(document:keydown)': 'handleKeydown($event)',
     '(document:visibilitychange)': 'updateDocumentHidden()',
-    '(document:pointerup)': 'interacting.set(false)',
-    '(document:pointercancel)': 'interacting.set(false)',
+    '(document:pointerup)': 'endInteraction()',
+    '(document:pointercancel)': 'endInteraction()',
   },
   template: `
     @if (isBrowser) {
@@ -81,8 +81,8 @@ function optionalNumber(value: number | string | undefined) {
             "
             [attr.data-y-position]="stack.position.split('-')[0]"
             [attr.data-x-position]="stack.position.split('-')[1]"
-            (mouseenter)="expanded.set(true)"
-            (mousemove)="expanded.set(true)"
+            (mouseenter)="expandOnHover()"
+            (mousemove)="expandOnHover()"
             (mouseleave)="collapse()"
             (pointerdown)="startInteraction($event)"
             [style.--front-toast-height.px]="stack.frontHeight"
@@ -232,6 +232,8 @@ export class NgxSonnerToaster {
 
   private lastFocusedElement: HTMLElement | null = null;
   private isFocusWithin = false;
+  /** Whether the pointer has left the toasts while it was pressed. */
+  private hasLeftWhilePressed = false;
 
   protected readonly hotKeyLabel = computed(() =>
     this.settings().hotKey.join('+').replace(/Key/g, '').replace(/Digit/g, '')
@@ -315,10 +317,22 @@ export class NgxSonnerToaster {
       event.target.dataset['dismissible'] === 'false';
 
     if (isNotDismissible) return;
+    this.hasLeftWhilePressed = false;
     this.interacting.set(true);
   }
 
+  protected endInteraction() {
+    this.interacting.set(false);
+    if (this.hasLeftWhilePressed) this.collapse();
+  }
+
+  protected expandOnHover() {
+    this.hasLeftWhilePressed = false;
+    this.expanded.set(true);
+  }
+
   protected collapse() {
+    this.hasLeftWhilePressed = this.interacting();
     if (!this.interacting()) {
       this.expanded.set(false);
     }
