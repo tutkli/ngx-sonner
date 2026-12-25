@@ -1,5 +1,6 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +26,7 @@ import {
 } from './internal/constants';
 import { getOffsetStyles } from './internal/offset';
 import { createStacks, ToastHeights } from './internal/stacks';
+import { moveToTopLayer } from './internal/top-layer';
 import { toastState } from './state';
 import { ToastComponent } from './toast.component';
 import { ToasterProps, ToastIconTemplates, ToastT } from './types';
@@ -39,6 +41,8 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
   template: `
     @if (isBrowser && toasts().length > 0) {
       <section
+        #containerRef
+        data-sonner-container
         [attr.aria-label]="
           containerAriaLabel() ?? 'Notifications ' + hotKeyLabel()
         "
@@ -132,12 +136,17 @@ export class NgxSonnerToaster {
   swipeDirections = input<ToasterProps['swipeDirections']>();
   dir = input<ToasterProps['dir']>(this.getDocumentDirection());
   containerAriaLabel = input<ToasterProps['containerAriaLabel']>();
+  appendToBody = input<ToasterProps['appendToBody'], boolean | string>(true, {
+    transform: booleanAttribute,
+  });
   _class = input('', { alias: 'class' });
   _style = input<Record<string, string>>({}, { alias: 'style' });
 
   protected readonly toasts = computed(() =>
     toastState.toasts().filter(toast => toast.toasterId === this.id())
   );
+
+  private readonly newestToastId = computed(() => this.toasts()[0]?.id);
 
   private readonly heights = linkedSignal<ToastT[], ToastHeights>({
     source: this.toasts,
@@ -197,6 +206,8 @@ export class NgxSonnerToaster {
     close: this.closeIcon(),
   }));
 
+  private readonly containerRef =
+    viewChild<ElementRef<HTMLElement>>('containerRef');
   private readonly listRef = viewChild<ElementRef<HTMLOListElement>>('listRef');
   private lastFocusedElement: HTMLElement | null = null;
   private isFocusWithin = false;
@@ -215,6 +226,7 @@ export class NgxSonnerToaster {
   constructor() {
     if (this.isBrowser) {
       this.trackColorScheme();
+      this.attachContainer();
     } else {
       toastState.reset();
     }
@@ -289,6 +301,30 @@ export class NgxSonnerToaster {
 
   protected handleVisibilityChange() {
     this.documentHidden.set(document.hidden);
+  }
+
+  /**
+   * Keeps the toasts out of the app root, which dialogs hide from assistive
+   * technologies, and in the top layer, over the dialogs that are already open.
+   */
+  private attachContainer() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const { body } = inject(DOCUMENT);
+    let container: HTMLElement | undefined;
+
+    afterRenderEffect({
+      write: () => {
+        container = this.containerRef()?.nativeElement;
+        const parent = this.appendToBody() ? body : host;
+        this.newestToastId();
+        if (!container) return;
+
+        if (container.parentNode !== parent) parent.appendChild(container);
+        moveToTopLayer(container);
+      },
+    });
+
+    inject(DestroyRef).onDestroy(() => container?.remove());
   }
 
   private trackColorScheme() {

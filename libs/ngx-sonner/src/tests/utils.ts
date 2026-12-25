@@ -15,7 +15,10 @@ type RenderOptions = {
   providers?: (Provider | EnvironmentProviders)[];
 };
 
-/** Renders a component and returns helpers to query and use its DOM. */
+/**
+ * Renders a component and returns helpers to query and use the DOM of the page,
+ * since the toasts are rendered in the body.
+ */
 export async function render(
   component: Type<unknown>,
   { inputs = {}, providers = [] }: RenderOptions = {}
@@ -26,7 +29,8 @@ export async function render(
       inputBinding(name, () => value)
     ),
   });
-  const container: HTMLElement = fixture.nativeElement;
+  const host: HTMLElement = fixture.nativeElement;
+  const container = document.body;
   await fixture.whenStable();
 
   const query = (selector: string) =>
@@ -49,5 +53,5 @@ export async function render(
     await fixture.whenStable();
   };
 
-  return { container, query, queryByText, click };
+  return { fixture, host, container, query, queryByText, click };
 }

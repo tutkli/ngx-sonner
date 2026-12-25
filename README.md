@@ -457,6 +457,20 @@ Give an `id` to a toaster to render only the toasts with that `toasterId`. The t
 toast('Draft saved', { toasterId: 'editor' });
 ```
 
+### Dialogs
+
+The toasts are rendered at the end of the `<body>` and in the [top layer](https://developer.mozilla.org/en-US/docs/Glossary/Top_layer), so they can be used while a dialog, such as the one of the Angular CDK, is open.
+
+A native `<dialog>` opened with `showModal()` blocks everything outside it. To use toasts in it, add a toaster inside the dialog and set `appendToBody` to `false`:
+
+```html
+<dialog>
+  <ngx-sonner-toaster id="dialog" [appendToBody]="false" />
+</dialog>
+```
+
+The toasts no longer inherit the styles of the elements around the toaster, so set the `--ngx-sonner-*` variables on `:root` or `body`.
+
 ### Duration
 
 You can change the duration of each toast by using the `duration` property, or change the duration of all toasts like this:
