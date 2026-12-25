@@ -1,20 +1,17 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import {
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  input,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import hljs from 'highlight.js/lib/core';
-import javascript from 'highlight.js/lib/languages/javascript';
+import bash from 'highlight.js/lib/languages/bash';
+import css from 'highlight.js/lib/languages/css';
+import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
 
-hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('css', css);
+hljs.registerLanguage('typescript', typescript);
 hljs.registerLanguage('xml', xml);
+
+export type CodeLanguage = 'bash' | 'css' | 'typescript' | 'xml';
 
 @Component({
   selector: 'docs-code-block',
@@ -57,7 +54,7 @@ hljs.registerLanguage('xml', xml);
 
       <div class="wrapper">
         <div class="hljs root">
-          <code #codeElement></code>
+          <code [innerHTML]="highlightedCode()"></code>
         </div>
       </div>
     </div>
@@ -111,6 +108,7 @@ hljs.registerLanguage('xml', xml);
 
     .copyButton:focus-visible {
       box-shadow: 0 0 0 1px var(--gray4);
+      opacity: 1;
     }
 
     .copyButton > div {
@@ -130,20 +128,16 @@ export class CodeBlock {
   private readonly clipboard = inject(Clipboard);
 
   readonly code = input.required<string>();
-
-  protected readonly codeElement =
-    viewChild.required<ElementRef<HTMLElement>>('codeElement');
+  /** Detected from the code if it is not set. */
+  readonly language = input<CodeLanguage>();
 
   protected readonly copying = signal(false);
-  private readonly highlightedCode = computed(
-    () => hljs.highlightAuto(this.code()).value
-  );
-
-  constructor() {
-    effect(() => {
-      this.codeElement().nativeElement.innerHTML = this.highlightedCode();
-    });
-  }
+  protected readonly highlightedCode = computed(() => {
+    const language = this.language();
+    return language
+      ? hljs.highlight(this.code(), { language }).value
+      : hljs.highlightAuto(this.code()).value;
+  });
 
   protected copy() {
     this.clipboard.copy(this.code());

@@ -9,7 +9,7 @@ import { usageSnippet } from './usage-snippet';
     <div>
       <h2>Usage</h2>
       <p>Render the toaster in the root of your app.</p>
-      <docs-code-block [code]="usageSnippet" />
+      <docs-code-block [code]="usageSnippet" language="typescript" />
     </div>
   `,
 })

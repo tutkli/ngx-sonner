@@ -1,8 +1,10 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { toast } from 'ngx-sonner';
 
 @Component({
   selector: 'docs-hero',
+  imports: [RouterLink],
   template: `
     <div class="wrapper">
       <div class="toastWrapper">
@@ -26,12 +28,7 @@ import { toast } from 'ngx-sonner';
           class="button">
           Render a toast
         </button>
-        <a
-          class="button"
-          href="https://github.com/tutkli/ngx-sonner"
-          target="_blank">
-          GitHub
-        </a>
+        <a class="button" routerLink="/installation">Documentation</a>
       </div>
     </div>
   `,

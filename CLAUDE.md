@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `ngx-sonner` is an Angular port of the React toast library [sonner](https://github.com/emilkowalski/sonner). Angular CLI workspace (pnpm, Node version in `.node-version`) with two projects:
 
 - `libs/ngx-sonner`: the published library (Angular >= 22 peer dependency), built with `@angular/build:library`, which takes the entry point from `exports` in its `package.json`.
-- `apps/docs`: the documentation/demo site, deployed to GitHub Pages. It imports the library from source through the `ngx-sonner` path alias in `tsconfig.json`, so library changes show up live when serving the docs.
+- `apps/docs`: the documentation site, prerendered and deployed to GitHub Pages. It imports the library from source through the `ngx-sonner` path alias in `tsconfig.json`, so library changes show up live when serving the docs.
 
 ## Commands
 
@@ -52,6 +52,8 @@ The components rendered inside a toast can inject `ToastRef` (`toast-ref.ts`), p
 
 **Custom icons** are `ng-template`s (`#successIcon`, `#loadingIcon`...) that the toaster queries and passes to each toast through `iconTemplates`. `Toast` renders the default icon of the types without a template.
 
+**Docs app.** `home/` has the sections of the home page and `guide/` the pages of the documentation, listed in `GUIDE_PAGES` (`guide-pages.ts`), which defines their routes, navigation and metadata. A page uses `docs-guide-page`, with a `docs-guide-section` for each heading, and shows its examples with `docs-examples`, which runs them, or `docs-code-block`. The toaster of the site reads its options from `ToasterOptions`; a page that changes them resets them when it is destroyed. The pages are rendered at build time, so they cannot use browser APIs while rendering.
+
 ## Conventions
 
 - The code follows the [Angular style guide](https://angular.dev/style-guide): files and classes have no type suffixes (`toast.ts`, `Toast`), and `NgxSonnerToaster` only has a prefix because it is exported. Inputs, outputs and queries are `readonly`, the members used only by the template are `protected`, the methods are named after what they do rather than after the event, and the tests are next to the code they test.
@@ -60,8 +62,8 @@ The components rendered inside a toast can inject `ToastRef` (`toast-ref.ts`), p
 - Selector prefixes: `ngx-sonner` in the library, `docs` in the docs app.
 - Tests use `TestBed` through the `render` helper in `src/testing/render.ts` and the `renderToaster` helper in `src/testing/toaster-host.ts`, which sets its options with `provideSonner`, with real timers (`sleep`).
 - What jsdom cannot check (layout, real pointer events, the top layer) is tested in `*.browser.ts` files, which `pnpm test` does not run. They use the Chrome set in the `CHROME_BIN` environment variable or, without it, the one of `pnpm exec playwright install chromium`. The helpers in `src/testing/pointer.ts` send real mouse and touch input through the DevTools protocol.
-- `README.md` and `libs/ngx-sonner/README.md` share the same content; update both.
+- Document every change of the public API in the pages of `apps/docs/src/app/guide`, including the tables of `api.ts`. The README is only an introduction; `README.md` and `libs/ngx-sonner/README.md` share the same content, so update both.
 
 ## Releases
 
-Releases are made with the `release` skill (`.claude/skills/release/SKILL.md`), whose steps can also be followed by hand. It proposes the version and changelog, commits them to `master` and runs the manual `release.yml` workflow, which publishes to npm and deploys the docs; the GitHub release is created afterwards. Publishing uses trusted publishing (OIDC), tied to that workflow's file name, so there is no npm token. The published version is the one in `libs/ngx-sonner/package.json`; change it and `CHANGELOG.md` only as part of a release. Commits must follow Conventional Commits, since the version and changelog are based on them.
+Releases are made with the `release` skill (`.claude/skills/release/SKILL.md`), whose steps can also be followed by hand. It proposes the version and changelog, commits them to `master` and runs the manual `release.yml` workflow, which publishes to npm and deploys the docs through `docs.yml`; the GitHub release is created afterwards. Publishing uses trusted publishing (OIDC), tied to that workflow's file name, so there is no npm token. The docs describe the published version, so they are not deployed on every push: run `docs.yml` by hand only for changes that apply to it. The published version is the one in `libs/ngx-sonner/package.json`; change it and `CHANGELOG.md` only as part of a release. Commits must follow Conventional Commits, since the version and changelog are based on them.
