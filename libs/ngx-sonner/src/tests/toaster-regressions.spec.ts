@@ -46,6 +46,17 @@ class ToastRefTestComponent {
   }
 }
 
+@Component({
+  selector: 'ngx-sonner-several-toasters-test',
+  imports: [NgxSonnerToaster],
+  template: `
+    <div class="main"><ngx-sonner-toaster /></div>
+    <div class="side"><ngx-sonner-toaster id="side" position="top-left" /></div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SeveralToastersTestComponent {}
+
 function setup(inputs: Partial<ToastTestInputs> = {}) {
   return render(ToasterTestComponent, {
     inputs: { callback: () => undefined, ...inputs },
@@ -246,6 +257,124 @@ describe('Toaster regressions', () => {
       await click(query('[data-close-button]'));
 
       expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('swipe', () => {
+    const swipe = async (element: HTMLElement, x: number, y: number) => {
+      element.setPointerCapture = vi.fn();
+      const send = (type: string, clientX: number, clientY: number) =>
+        element.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, clientX, clientY })
+        );
+
+      send('pointerdown', 0, 0);
+      send('pointermove', x / 2, y / 2);
+      send('pointermove', x, y);
+      await sleep(50);
+      const amounts = ['x', 'y'].map(axis =>
+        element.style.getPropertyValue(`--swipe-amount-${axis}`)
+      );
+      send('pointerup', x, y);
+      await sleep(50);
+      return amounts;
+    };
+
+    it.each([
+      { direction: 'right', x: 60, y: 5, amounts: ['60px', ''] },
+      { direction: 'bottom', x: 5, y: 60, amounts: ['', '60px'] },
+    ])(
+      'should dismiss a toast swiped to the $direction',
+      async ({ direction, x, y, amounts }) => {
+        const { container } = await setup();
+        const onDismiss = vi.fn();
+        toast('Swiped', { duration: Infinity, onDismiss });
+        await sleep(50);
+
+        const element = getToast(container, 'Swiped');
+        expect(await swipe(element, x, y)).toEqual(amounts);
+        expect(element.dataset['removed']).toBe('true');
+        expect(element.dataset['swipeDirection']).toBe(direction);
+        expect(onDismiss).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('should return to its place when swiped in other direction', async () => {
+      const { container } = await setup();
+      toast('Swiped', { duration: Infinity });
+      await sleep(50);
+
+      const element = getToast(container, 'Swiped');
+      const [amount] = await swipe(element, -60, 0);
+      expect(parseFloat(amount)).toBeGreaterThan(-60);
+      expect(element.dataset['removed']).toBe('false');
+      expect(element.dataset['swiping']).toBe('false');
+      expect(element.style.getPropertyValue('--swipe-amount-x')).toBe('');
+    });
+
+    it('should not start while the text of the toast is selected', async () => {
+      const { container } = await setup();
+      toast('Swiped', { duration: Infinity });
+      await sleep(50);
+
+      const element = getToast(container, 'Swiped');
+      window.getSelection()?.selectAllChildren(element);
+      await swipe(element, 60, 0);
+      expect(element.dataset['removed']).toBe('false');
+
+      window.getSelection()?.removeAllRanges();
+      await swipe(element, 60, 0);
+      expect(element.dataset['removed']).toBe('true');
+    });
+
+    it('should use the directions of the toaster', async () => {
+      const { container } = await setup({ swipeDirections: ['left'] });
+      toast('Swiped', { duration: Infinity });
+      await sleep(50);
+
+      const element = getToast(container, 'Swiped');
+      await swipe(element, 60, 0);
+      expect(element.dataset['removed']).toBe('false');
+      await swipe(element, -60, 0);
+      expect(element.dataset['removed']).toBe('true');
+    });
+  });
+
+  describe('toaster', () => {
+    it('should render only the toasts of each toaster', async () => {
+      const { query } = await render(SeveralToastersTestComponent);
+
+      toast('Main');
+      toast('Side', { toasterId: 'side' });
+      await sleep(50);
+
+      expect(query('.main')?.textContent.trim()).toBe('Main');
+      expect(query('.side')?.textContent.trim()).toBe('Side');
+    });
+
+    it('should apply the gap', async () => {
+      const { container } = await setup({ gap: 30 });
+
+      toast('Second');
+      toast('First');
+      await sleep(50);
+
+      const { style } = getToast(container, 'Second');
+      expect(style.getPropertyValue('--offset')).toBe('30px');
+    });
+
+    it('should not close the toasts while the page is hidden', async () => {
+      const { queryByText } = await setup();
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+
+      toast('Paused', { duration: 100 });
+      await sleep(500);
+      expect(queryByText('Paused')).not.toBeNull();
+
+      hidden.mockRestore();
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.waitFor(() => expect(queryByText('Paused')).toBeNull(), 2000);
     });
   });
 

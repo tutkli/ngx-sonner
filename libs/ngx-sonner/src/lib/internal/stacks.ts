@@ -1,5 +1,4 @@
 import { ActiveToast, Position, ToastT } from '../types';
-import { GAP } from './constants';
 
 export type ToastHeights = ReadonlyMap<ToastT['id'], number>;
 
@@ -24,7 +23,8 @@ export type ToastStack = {
 export function createStacks(
   toasts: ActiveToast[],
   heights: ToastHeights,
-  defaultPosition: Position
+  defaultPosition: Position,
+  gap: number
 ): ToastStack[] {
   const stacks = new Map<Position, ToastStack>();
   const nextOffsets = new Map<Position, number>();
@@ -50,7 +50,7 @@ export function createStacks(
 
     if (height !== undefined && !toast.closing) {
       stack.frontHeight ??= height;
-      nextOffsets.set(position, offset + height + GAP);
+      nextOffsets.set(position, offset + height + gap);
     }
   }
 

@@ -17,7 +17,14 @@ import {
 } from '@angular/core';
 import { IconComponent } from './icon.component';
 import { cn } from './internal/cn';
-import { SWIPE_THRESHOLD } from './internal/constants';
+import {
+  getDefaultSwipeDirections,
+  getSwipe,
+  getSwipeDirection,
+  isSwipeOut,
+  Swipe,
+  SwipeAxis,
+} from './internal/swipe';
 import { ToastTimer } from './internal/toast-timer';
 import { LoaderComponent } from './loader.component';
 import { toastState } from './state';
@@ -25,6 +32,7 @@ import { ToastRef } from './toast-ref';
 import {
   ActiveToast,
   Position,
+  SwipeDirection,
   ToastIconTemplates,
   ToastOptions,
 } from './types';
@@ -59,12 +67,15 @@ import {
     '[attr.data-dismissible]': 'toast().dismissible',
     '[attr.data-type]': 'type()',
     '[attr.data-invert]': 'toast().invert ?? invert()',
+    '[attr.data-swiped]': '!!swipe()',
     '[attr.data-swipe-out]': 'swipeOut()',
+    '[attr.data-swipe-direction]': 'swipeOutDirection()',
     '[attr.data-expanded]': 'expanded() || (expandByDefault() && mounted())',
     '[class]': 'classes()',
     '[style]': 'styles()',
     '(pointerdown)': 'onPointerDown($event)',
-    '(pointerup)': 'onPointerUp()',
+    '(pointerup)': 'onPointerUp($event)',
+    '(pointercancel)': 'resetSwipe()',
     '(pointermove)': 'onPointerMove($event)',
   },
   template: `
@@ -178,7 +189,9 @@ export class ToastComponent implements ToastRef, OnDestroy {
   duration = input.required<number>();
   expanded = input.required<boolean>();
   expandByDefault = input.required<boolean>();
-  interacting = input.required<boolean>();
+  /** Whether the countdown to close the toast is paused. */
+  paused = input.required<boolean>();
+  swipeDirections = input.required<SwipeDirection[] | undefined>();
   invert = input.required<boolean>();
   closeButton = input.required<boolean>();
   iconTemplates = input.required<ToastIconTemplates>();
@@ -196,11 +209,18 @@ export class ToastComponent implements ToastRef, OnDestroy {
     source: this.removed,
     computation: (removed, previous) => removed && !!previous?.value,
   });
-  private readonly swipeAmount = linkedSignal<boolean, number | null>({
+  protected readonly swipe = linkedSignal<boolean, Swipe | null>({
     source: this.removed,
     computation: (removed, previous) =>
       removed ? (previous?.value ?? null) : null,
   });
+  protected readonly swipeOutDirection = computed(() => {
+    const swipe = this.swipe();
+    return this.swipeOut() && swipe ? getSwipeDirection(swipe) : null;
+  });
+  private readonly allowedDirections = computed(
+    () => this.swipeDirections() ?? getDefaultSwipeDirections(this.position())
+  );
   /** Offset of the toast, which does not change while it is closing. */
   private readonly currentOffset = linkedSignal<
     { offset: number; removed: boolean },
@@ -243,7 +263,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     );
   });
   protected readonly styles = computed(() => {
-    const swipeAmount = this.swipeAmount();
+    const swipe = this.swipe();
     return {
       '--index': `${this.index()}`,
       '--toasts-before': `${this.index()}`,
@@ -252,7 +272,8 @@ export class ToastComponent implements ToastRef, OnDestroy {
       '--initial-height': this.expandByDefault()
         ? 'auto'
         : `${this.height()}px`,
-      '--swipe-amount': swipeAmount === null ? null : `${swipeAmount}px`,
+      '--swipe-amount-x': swipe?.axis === 'x' ? `${swipe.amount}px` : null,
+      '--swipe-amount-y': swipe?.axis === 'y' ? `${swipe.amount}px` : null,
       ...this.options().style,
       ...this.toast().style,
     };
@@ -275,7 +296,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     this.toast().onAutoClose?.(this.toast());
     this.close();
   });
-  private pointerStart: { x: number; y: number } | null = null;
+  private pointerStart: { x: number; y: number; time: number } | null = null;
 
   constructor() {
     effect(() => {
@@ -284,7 +305,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     });
 
     effect(() => {
-      if (this.expanded() || this.interacting()) {
+      if (this.paused()) {
         this.timer.pause();
       } else {
         this.timer.resume();
@@ -335,7 +356,9 @@ export class ToastComponent implements ToastRef, OnDestroy {
   }
 
   protected onPointerDown(event: PointerEvent) {
-    if (this.loading() || !this.toast().dismissible) return;
+    if (event.button !== 0 || this.loading() || !this.toast().dismissible) {
+      return;
+    }
 
     const target = event.target as HTMLElement;
     // Ensure we maintain correct pointer capture even when going outside the toast (e.g. when swiping)
@@ -344,42 +367,67 @@ export class ToastComponent implements ToastRef, OnDestroy {
       return;
     }
     this.swiping.set(true);
-    this.pointerStart = { x: event.clientX, y: event.clientY };
+    this.pointerStart = {
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+    };
   }
 
-  protected onPointerUp() {
-    if (this.swipeOut() || !this.toast().dismissible) return;
+  protected onPointerMove(event: PointerEvent) {
+    if (!this.pointerStart || this.removed()) return;
 
-    this.pointerStart = null;
-    // Remove only if threshold is met
-    if (Math.abs(this.swipeAmount() ?? 0) >= SWIPE_THRESHOLD) {
+    const delta = {
+      x: event.clientX - this.pointerStart.x,
+      y: event.clientY - this.pointerStart.y,
+    };
+    const axis = this.swipe()?.axis ?? this.getSwipeAxis(delta);
+    if (!axis) return;
+
+    this.swipe.set(getSwipe(axis, delta[axis], this.allowedDirections()));
+  }
+
+  protected onPointerUp(event: PointerEvent) {
+    if (!this.pointerStart || this.removed()) return;
+
+    const swipe = this.swipe();
+    const elapsed = event.timeStamp - this.pointerStart.time;
+    if (swipe && isSwipeOut(swipe, elapsed, this.allowedDirections())) {
+      this.pointerStart = null;
       this.swipeOut.set(true);
       this.dismiss();
       return;
     }
 
-    this.swipeAmount.set(0);
+    this.resetSwipe();
+  }
+
+  /**
+   * Returns the toast to its place. It also removes the selection made by the
+   * swipe, which would block the next one; browsers do not report it while the
+   * text of the toast cannot be selected.
+   */
+  protected resetSwipe() {
+    this.pointerStart = null;
+    if (this.removed()) return;
+    if (this.swipe()) window.getSelection()?.removeAllRanges();
+    this.swipe.set(null);
     this.swiping.set(false);
   }
 
-  protected onPointerMove(event: PointerEvent) {
-    if (!this.pointerStart || !this.toast().dismissible) return;
+  /** Axis of a swipe that starts, unless the user is selecting the text. */
+  private getSwipeAxis({ x, y }: Record<SwipeAxis, number>): SwipeAxis | null {
+    if (Math.abs(x) <= 1 && Math.abs(y) <= 1) return null;
 
-    const yPosition = event.clientY - this.pointerStart.y;
-    const xPosition = event.clientX - this.pointerStart.x;
-
-    const clamp = this.coords()[0] === 'top' ? Math.min : Math.max;
-    const clampedY = clamp(0, yPosition);
-    const swipeStartThreshold = event.pointerType === 'touch' ? 10 : 2;
-    const isAllowedToSwipe = Math.abs(clampedY) > swipeStartThreshold;
-
-    if (isAllowedToSwipe) {
-      this.swipeAmount.set(yPosition);
-    } else if (Math.abs(xPosition) > swipeStartThreshold) {
-      // User is swiping in wrong direction, so we disable swipe gesture
-      // for the current pointer down interaction
-      this.pointerStart = null;
+    const selection = window.getSelection();
+    if (
+      selection?.toString() &&
+      selection.getRangeAt(0).intersectsNode(this.element)
+    ) {
+      return null;
     }
+
+    return Math.abs(x) > Math.abs(y) ? 'x' : 'y';
   }
 
   protected onCloseButtonClick() {
