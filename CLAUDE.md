@@ -29,7 +29,8 @@ CI runs only the build and the library tests, not lint.
 **State is a module-level singleton, not an Angular service.** `state.ts` creates `toastState`, holding the `toasts` and `heights` signals, and exports `toast`, a function with the type variants (`success`, `promise`, `custom`...) attached through `Object.assign`. This lets `toast()` be called outside any injection context. Consequences:
 
 - A new `toast.*` method must be added to `createToastState()`'s return value and to the `Object.assign` call.
-- Every `NgxSonnerToaster` instance reads the same state, and its constructor calls `reset()`, clearing existing toasts.
+- Every `NgxSonnerToaster` instance reads the same state, so toasts created before the toaster exists are rendered once it does. On the server the toaster renders no toasts and its constructor calls `reset()`, since the state is shared between requests.
+- `create()` reads its own signals with `untracked`, so that `toast()` can be called inside an `effect`.
 - Tests must call `toastState.reset()` between cases.
 
 **Rendering.** `NgxSonnerToaster` renders one `<ol>` per position in use: its own `position` first, then any set by individual toasts. `ToastFilterPipe` puts toasts without a position in the first list. The toaster passes its options down to `ToastComponent`, which merges them with the per-toast ones.
@@ -41,7 +42,7 @@ CI runs only the build and the library tests, not lint.
 
 **Styling is driven by data attributes and CSS variables.** The components set `data-*` attributes (`data-mounted`, `data-removed`, `data-expanded`...) and variables (`--offset`, `--toasts-before`, `--swipe-amount`...), and `toaster.component.css` implements all positioning, stacking and animation from them. It uses `ViewEncapsulation.None`, so its rules are global. Consumers can override the defaults through `--ngx-sonner-*` variables, so new themeable values should follow the same `var(--ngx-sonner-<name>, <default>)` pattern. Values such as `TIME_BEFORE_UNMOUNT` in `internal/constants.ts` must stay in sync with the CSS.
 
-**Custom icons** are content-projected twice: from the consumer into the toaster (`[success-icon]`, `[loading-icon]`...), with the default icons as `ng-content` fallback, and from there into each toast.
+**Custom icons** are `ng-template`s (`#successIcon`, `#loadingIcon`...) that the toaster queries and passes to each toast through `iconTemplates`. The deprecated attributes (`[success-icon]`...) are content-projected twice, from the consumer into the toaster and from there into each toast, with the default icons as `ng-content` fallback; projected content can only be in one toast at a time.
 
 ## Conventions
 

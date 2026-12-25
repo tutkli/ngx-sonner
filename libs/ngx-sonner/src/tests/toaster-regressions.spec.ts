@@ -1,0 +1,285 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  PLATFORM_ID,
+  provideExperimentalZonelessChangeDetection,
+  signal,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { render } from '@testing-library/angular';
+import userEvent from '@testing-library/user-event';
+import { NgxSonnerToaster, toast, toastState } from 'ngx-sonner';
+import {
+  ToasterTestComponent,
+  ToastTestInputs,
+} from './toaster-test.component';
+import { sleep } from './utils';
+
+@Component({
+  selector: 'ngx-sonner-icon-templates-test',
+  imports: [NgxSonnerToaster],
+  template: `
+    <ngx-sonner-toaster>
+      <ng-template #successIcon><b class="custom-success"></b></ng-template>
+      <ng-template #loadingIcon><b class="custom-loading"></b></ng-template>
+    </ngx-sonner-toaster>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class IconTemplatesTestComponent {}
+
+const providers = [provideExperimentalZonelessChangeDetection()];
+
+async function setup(inputs: Partial<ToastTestInputs> = {}) {
+  const returned = await render(ToasterTestComponent, {
+    providers,
+    componentInputs: { callback: () => undefined, ...inputs },
+  });
+  return { user: userEvent.setup(), ...returned };
+}
+
+function getToast(container: Element, text: string) {
+  const element = Array.from(
+    container.querySelectorAll<HTMLElement>('[data-sonner-toast]')
+  ).find(toast => toast.textContent?.includes(text));
+  if (!element) throw new Error(`Toast "${text}" not found`);
+  return element;
+}
+
+describe('Toaster regressions', () => {
+  beforeEach(() => {
+    toastState.reset();
+  });
+
+  describe('timers', () => {
+    it('should keep an infinite toast open when it is updated', async () => {
+      const { queryByText } = await setup();
+
+      const id = toast('Step 1', { duration: Infinity });
+      await sleep(50);
+      toast('Step 2', { id, duration: Infinity });
+      await sleep(400);
+
+      expect(queryByText('Step 2')).not.toBeNull();
+    });
+
+    it('should respect an infinite duration set on the toaster', async () => {
+      const { queryByText } = await setup({ duration: Infinity });
+
+      const id = toast('Step 1');
+      await sleep(50);
+      toast('Step 2', { id });
+      await sleep(400);
+
+      expect(queryByText('Step 2')).not.toBeNull();
+    });
+
+    it('should close an infinite toast updated with a finite duration', async () => {
+      const { queryByText } = await setup();
+      const onAutoClose = jest.fn();
+
+      const id = toast('Step 1', { duration: Infinity });
+      await sleep(50);
+      toast('Step 2', { id, duration: 100, onAutoClose });
+      await sleep(500);
+
+      expect(queryByText('Step 2')).toBeNull();
+      expect(onAutoClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not start the timer of a toast updated while hovered', async () => {
+      const { container, queryByText } = await setup();
+
+      toast('Other', { duration: Infinity });
+      const id = toast('Step 1', { duration: Infinity });
+      await sleep(50);
+      const list = container.querySelector('ol') as HTMLElement;
+      list.dispatchEvent(new MouseEvent('mouseenter'));
+      await sleep(50);
+      toast('Step 2', { id, duration: 100 });
+      await sleep(400);
+      expect(queryByText('Step 2')).not.toBeNull();
+
+      list.dispatchEvent(new MouseEvent('mouseleave'));
+      await sleep(450);
+      expect(queryByText('Step 2')).toBeNull();
+    });
+  });
+
+  describe('state', () => {
+    it('should not track its own state when called inside an effect', async () => {
+      await setup();
+      const source = signal(0);
+      let runs = 0;
+
+      TestBed.runInInjectionContext(() =>
+        effect(() => {
+          source();
+          runs++;
+          if (runs < 10) toast('From effect');
+        })
+      );
+      await sleep(100);
+      expect(runs).toBe(1);
+
+      source.set(1);
+      await sleep(100);
+      expect(runs).toBe(2);
+    });
+
+    it('should render toasts created before the toaster', async () => {
+      toast('Early toast');
+      const { queryByText } = await setup();
+      await sleep(50);
+
+      expect(queryByText('Early toast')).not.toBeNull();
+    });
+
+    it('should remove a toast updated with delete', async () => {
+      const { queryByText } = await setup();
+
+      const id = toast('To delete', { duration: Infinity });
+      await sleep(50);
+      toast('To delete', { id, duration: Infinity, delete: true });
+      await sleep(400);
+
+      expect(queryByText('To delete')).toBeNull();
+    });
+  });
+
+  it('should not render toasts on the server', async () => {
+    const { container } = await render(NgxSonnerToaster, {
+      providers: [...providers, { provide: PLATFORM_ID, useValue: 'server' }],
+    });
+
+    toast('Server toast');
+    await sleep(50);
+
+    expect(container.querySelector('[data-sonner-toast]')).toBeNull();
+  });
+
+  describe('layout', () => {
+    it('should stack each position independently', async () => {
+      const { container } = await setup();
+
+      toast('Bottom 1');
+      toast('Top', { position: 'top-left' });
+      toast('Bottom 2');
+      await sleep(50);
+
+      const styleOf = (text: string) => getToast(container, text).style;
+      expect(styleOf('Top').getPropertyValue('--offset')).toBe('0px');
+      expect(styleOf('Top').getPropertyValue('--z-index')).toBe('1');
+      expect(styleOf('Bottom 2').getPropertyValue('--offset')).toBe('0px');
+      expect(styleOf('Bottom 2').getPropertyValue('--z-index')).toBe('2');
+      expect(styleOf('Bottom 1').getPropertyValue('--offset')).toBe('14px');
+      expect(styleOf('Bottom 1').getPropertyValue('--z-index')).toBe('1');
+    });
+
+    it('should group a toast that repeats the position of the toaster', async () => {
+      const { container } = await setup();
+
+      toast('Implicit');
+      toast('Explicit', { position: 'bottom-right' });
+      await sleep(50);
+
+      const { style } = getToast(container, 'Implicit');
+      expect(style.getPropertyValue('--offset')).toBe('14px');
+    });
+
+    it('should stay expanded when a toast arrives while hovering', async () => {
+      const { container } = await setup();
+
+      toast('First');
+      toast('Second');
+      await sleep(50);
+      container
+        .querySelector('ol')
+        ?.dispatchEvent(new MouseEvent('mouseenter'));
+      await sleep(50);
+      toast('Third');
+      await sleep(50);
+
+      expect(getToast(container, 'First').dataset['expanded']).toBe('true');
+    });
+  });
+
+  describe('customization', () => {
+    it('should render icon templates in every toast', async () => {
+      const { container } = await render(IconTemplatesTestComponent, {
+        providers,
+      });
+
+      toast.success('First');
+      await sleep(50);
+      toast.success('Second');
+      toast.loading('Third');
+      toast.error('Fourth');
+      await sleep(50);
+
+      expect(container.querySelectorAll('.custom-success').length).toBe(2);
+      expect(container.querySelectorAll('.custom-loading').length).toBe(1);
+      expect(
+        getToast(container, 'Fourth').querySelector('ngx-sonner-icon')
+      ).not.toBeNull();
+    });
+
+    it('should apply the style options, giving priority to the toast', async () => {
+      const { container } = await setup({
+        toastOptions: { style: { color: 'red', opacity: '0.5' } },
+      });
+
+      toast('Styled', { style: { color: 'blue' } });
+      await sleep(50);
+
+      const { style } = getToast(container, 'Styled');
+      expect(style.color).toBe('blue');
+      expect(style.opacity).toBe('0.5');
+    });
+
+    it('should use containerAriaLabel as the region label', async () => {
+      const { getByRole } = await setup({ containerAriaLabel: 'Avisos' });
+      toast('Hello');
+      await sleep(50);
+
+      expect(getByRole('region', { name: 'Avisos' })).toBeVisible();
+    });
+
+    it('should keep the default region label', async () => {
+      const { getByRole } = await setup();
+      toast('Hello');
+      await sleep(50);
+
+      expect(
+        getByRole('region', { name: 'Notifications alt+T' })
+      ).toBeVisible();
+    });
+
+    it('should keep the toast open when cancel prevents the default', async () => {
+      const { user, getByText, queryByText } = await setup();
+      const onClick = jest.fn((event: MouseEvent) => event.preventDefault());
+
+      toast('Cancelable', { cancel: { label: 'Cancel', onClick } });
+      await sleep(50);
+      await user.click(getByText('Cancel'));
+      await sleep(400);
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(queryByText('Cancelable')).not.toBeNull();
+    });
+
+    it('should close the toast when cancel does not prevent the default', async () => {
+      const { user, getByText, queryByText } = await setup();
+      const onClick = jest.fn();
+
+      toast('Cancelable', { cancel: { label: 'Cancel', onClick } });
+      await sleep(50);
+      await user.click(getByText('Cancel'));
+      await sleep(400);
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(queryByText('Cancelable')).toBeNull();
+    });
+  });
+});

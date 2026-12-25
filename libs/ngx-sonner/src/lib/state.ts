@@ -1,4 +1,4 @@
-import { signal, Type } from '@angular/core';
+import { signal, Type, untracked } from '@angular/core';
 import {
   ExternalToast,
   HeightT,
@@ -34,7 +34,7 @@ function createToastState() {
     const dismissible = data.dismissible ?? true;
     const type = data.type ?? 'default';
 
-    const alreadyExists = toasts().find(toast => toast.id === id);
+    const alreadyExists = untracked(toasts).some(toast => toast.id === id);
 
     if (alreadyExists) {
       toasts.update(prev =>
@@ -109,7 +109,7 @@ function createToastState() {
       });
     }
 
-    const p = promise instanceof Promise ? promise : promise();
+    const p = promise instanceof Promise ? promise : untracked(promise);
 
     let shouldDismiss = id !== undefined;
 

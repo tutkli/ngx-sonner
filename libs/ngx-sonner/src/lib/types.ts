@@ -86,10 +86,11 @@ export type ToastT = {
   };
   /**
    * Renders a secondary button, clicking it will close the toast.
+   * Call `event.preventDefault()` in `onClick` to keep the toast open.
    */
   cancel?: {
     label: string;
-    onClick?: () => void;
+    onClick?: (event: MouseEvent) => void;
   };
   /**
    * The function gets called when either the close button is clicked, or the toast is swiped.
@@ -236,6 +237,13 @@ export type ToasterProps = {
   dir: 'ltr' | 'rtl' | 'auto';
 
   /**
+   * Accessible label of the region that contains the toasts.
+   *
+   * @default 'Notifications' followed by the hotkey
+   */
+  containerAriaLabel?: string;
+
+  /**
    * Gap between toasts when expanded, in pixels.
    *
    * @default '14px'
@@ -324,3 +332,13 @@ export type ToastProps = {
   classes: ToastClassnames;
   unstyled: boolean;
 };
+
+/**
+ * Templates that replace the default icon of each toast type.
+ */
+export type ToastIconTemplates = Partial<
+  Record<
+    'success' | 'error' | 'warning' | 'info' | 'loading',
+    TemplateRef<unknown>
+  >
+>;

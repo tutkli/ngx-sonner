@@ -8,16 +8,22 @@ export type ToastTestInputs = {
   dir?: ToasterProps['dir'];
   theme?: ToasterProps['theme'];
   closeButton?: ToasterProps['closeButton'];
+  duration?: ToasterProps['duration'];
+  toastOptions?: ToasterProps['toastOptions'];
+  containerAriaLabel?: string;
 };
 
 @Component({
-    selector: 'ngx-sonner-test',
-    imports: [NgxSonnerToaster],
-    template: `
+  selector: 'ngx-sonner-test',
+  imports: [NgxSonnerToaster],
+  template: `
     <ngx-sonner-toaster
       [dir]="dir()"
       [theme]="theme()"
-      [closeButton]="closeButton()">
+      [closeButton]="closeButton()"
+      [duration]="duration()"
+      [toastOptions]="toastOptions()"
+      [containerAriaLabel]="containerAriaLabel()">
       <svg
         success-icon
         xmlns="http://www.w3.org/2000/svg"
@@ -37,13 +43,16 @@ export type ToastTestInputs = {
     </ngx-sonner-toaster>
     <button data-testid="trigger" (click)="onClick()">Trigger</button>
   `,
-    changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToasterTestComponent {
   callback = input.required<ToastTestInputs['callback']>();
   dir = input<ToasterProps['dir']>('auto');
   theme = input<ToasterProps['theme']>('light');
   closeButton = input<ToasterProps['closeButton']>(false);
+  duration = input<ToasterProps['duration']>(4000);
+  toastOptions = input<ToasterProps['toastOptions']>({});
+  containerAriaLabel = input<string>();
 
   onClick() {
     this.callback()(toast);

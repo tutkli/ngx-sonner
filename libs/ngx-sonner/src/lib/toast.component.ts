@@ -1,4 +1,4 @@
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   AfterViewInit,
@@ -11,6 +11,7 @@ import {
   linkedSignal,
   OnDestroy,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { cn } from './internal/cn';
@@ -24,11 +25,11 @@ import {
 import { AsComponentPipe } from './pipes/as-component.pipe';
 import { IsStringPipe } from './pipes/is-string.pipe';
 import { toastState } from './state';
-import { ToastProps } from './types';
+import { ToastIconTemplates, ToastProps } from './types';
 
 @Component({
   selector: 'ngx-sonner-toast',
-  imports: [NgComponentOutlet, IsStringPipe, AsComponentPipe],
+  imports: [NgComponentOutlet, NgTemplateOutlet, IsStringPipe, AsComponentPipe],
   template: `
     <li
       #toastRef
@@ -92,7 +93,11 @@ import { ToastProps } from './types';
         @if (toastType() !== 'default' || toast().icon || toast().promise) {
           <div data-icon>
             @if (toastType() === 'loading' && !toast().icon) {
-              <ng-content select="[loading-icon]" />
+              @if (iconTemplates().loading; as template) {
+                <ng-container [ngTemplateOutlet]="template" />
+              } @else {
+                <ng-content select="[loading-icon]" />
+              }
             }
             @if (toast().icon) {
               <ng-container
@@ -103,16 +108,32 @@ import { ToastProps } from './types';
             } @else {
               @switch (toastType()) {
                 @case ('success') {
-                  <ng-content select="[success-icon]" />
+                  @if (iconTemplates().success; as template) {
+                    <ng-container [ngTemplateOutlet]="template" />
+                  } @else {
+                    <ng-content select="[success-icon]" />
+                  }
                 }
                 @case ('error') {
-                  <ng-content select="[error-icon]" />
+                  @if (iconTemplates().error; as template) {
+                    <ng-container [ngTemplateOutlet]="template" />
+                  } @else {
+                    <ng-content select="[error-icon]" />
+                  }
                 }
                 @case ('warning') {
-                  <ng-content select="[warning-icon]" />
+                  @if (iconTemplates().warning; as template) {
+                    <ng-container [ngTemplateOutlet]="template" />
+                  } @else {
+                    <ng-content select="[warning-icon]" />
+                  }
                 }
                 @case ('info') {
-                  <ng-content select="[info-icon]" />
+                  @if (iconTemplates().info; as template) {
+                    <ng-container [ngTemplateOutlet]="template" />
+                  } @else {
+                    <ng-content select="[info-icon]" />
+                  }
                 }
               }
             }
@@ -163,7 +184,7 @@ import { ToastProps } from './types';
             data-cancel
             [style]="cancelButtonStyle() ?? toast().cancelButtonStyle"
             [class]="cn(classes().cancelButton, toast().classes?.cancelButton)"
-            (click)="onCancelClick()">
+            (click)="onCancelClick($event)">
             {{ cancel.label }}
           </button>
         }
@@ -184,8 +205,19 @@ import { ToastProps } from './types';
 export class ToastComponent implements AfterViewInit, OnDestroy {
   protected readonly cn = cn;
 
-  toasts = toastState.toasts;
-  heights = toastState.heights;
+  /** Toasts rendered in the same position as this one. */
+  toasts = computed(() =>
+    toastState
+      .toasts()
+      .filter(
+        toast => (toast.position ?? this.position()) === this.toastPosition()
+      )
+  );
+  /** Heights of the toasts rendered in the same position as this one. */
+  heights = computed(() => {
+    const ids = new Set(this.toasts().map(toast => toast.id));
+    return toastState.heights().filter(height => ids.has(height.toastId));
+  });
   removeHeight = toastState.removeHeight;
   addHeight = toastState.addHeight;
   dismiss = toastState.dismiss;
@@ -208,7 +240,8 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
   _classes = input<ToastProps['classes']>({}, { alias: 'classes' });
   unstyled = input<ToastProps['unstyled']>(false);
   _class = input('', { alias: 'class' });
-  _style = input<Record<string, string>>({}, { alias: 'style' });
+  _style = input<Record<string, unknown>>({}, { alias: 'style' });
+  iconTemplates = input<ToastIconTemplates>({});
 
   mounted = signal(false);
   removed = signal(false);
@@ -262,10 +295,13 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
   timeoutId: ReturnType<typeof setTimeout> | undefined;
   remainingTime = 0;
 
+  resolvedDuration = computed(
+    () => this.toast().duration ?? this.duration() ?? TOAST_LIFETIME
+  );
   isPromiseLoadingOrInfiniteDuration = computed(
     () =>
       (this.toast().promise && this.toastType() === 'loading') ||
-      this.toast().duration === Number.POSITIVE_INFINITY
+      this.resolvedDuration() === Number.POSITIVE_INFINITY
   );
 
   toastClasses = computed(() =>
@@ -287,6 +323,7 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
       ? 'auto'
       : `${this.initialHeight()}px`,
     ...this._style(),
+    ...this.toast().style,
   }));
 
   constructor() {
@@ -295,10 +332,7 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
         // if the toast has been updated after the initial render,
         // we want to reset the timer and set the remaining time to the
         // new duration
-        clearTimeout(this.timeoutId);
-        this.remainingTime =
-          this.toast().duration ?? this.duration() ?? TOAST_LIFETIME;
-        this.startTimer();
+        untracked(() => this.restartTimer());
       }
     });
 
@@ -316,14 +350,13 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
 
     effect(() => {
       if (this.toast().delete) {
-        this.deleteToast();
+        untracked(() => this.deleteToast());
       }
     });
   }
 
   ngAfterViewInit() {
-    this.remainingTime =
-      this.toast().duration ?? this.duration() ?? TOAST_LIFETIME;
+    this.remainingTime = this.resolvedDuration();
     this.mounted.set(true);
     const height = this.toastRef().nativeElement.getBoundingClientRect().height;
     this.initialHeight.set(height);
@@ -336,6 +369,9 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
   }
 
   deleteToast() {
+    if (this.removed()) return;
+
+    clearTimeout(this.timeoutId);
     this.removed.set(true);
     this.offsetBeforeRemove.set(this.offset());
 
@@ -361,7 +397,23 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
     this.lastCloseTimerStartTimeRef = new Date().getTime();
   }
 
+  restartTimer() {
+    clearTimeout(this.timeoutId);
+    this.remainingTime = this.resolvedDuration();
+
+    if (
+      this.isPromiseLoadingOrInfiniteDuration() ||
+      this.expanded() ||
+      this.interacting()
+    ) {
+      return;
+    }
+
+    this.startTimer();
+  }
+
   startTimer() {
+    clearTimeout(this.timeoutId);
     this.closeTimerStartTimeRef = new Date().getTime();
     // Let the toast know it has started
     this.timeoutId = setTimeout(() => {
@@ -436,13 +488,12 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
     this.toast().onDismiss?.(this.toast());
   }
 
-  onCancelClick() {
+  onCancelClick(event: MouseEvent) {
     const toast = this.toast();
     if (!toast.dismissible) return;
+    toast.cancel?.onClick?.(event);
+    if (event.defaultPrevented) return;
     this.deleteToast();
-    if (toast.cancel?.onClick) {
-      toast.cancel.onClick();
-    }
   }
 
   onActionClick(event: MouseEvent) {
