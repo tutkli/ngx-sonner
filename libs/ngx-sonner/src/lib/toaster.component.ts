@@ -83,8 +83,7 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
                 [invert]="invert()"
                 [closeButton]="closeButton()"
                 [iconTemplates]="iconTemplates()"
-                (heightChange)="setHeight(item.toast.id, $event)"
-                (closing)="deleteHeight(item.toast.id)"></li>
+                (heightChange)="setHeight(item.toast.id, $event)"></li>
             }
           </ol>
         }
@@ -129,7 +128,6 @@ export class NgxSonnerToaster {
   _class = input('', { alias: 'class' });
   _style = input<Record<string, string>>({}, { alias: 'style' });
 
-  /** Heights of the toasts that are not closing. */
   private readonly heights = linkedSignal<ToastT[], ToastHeights>({
     source: this.toasts,
     computation: (toasts, previous) => {
@@ -207,14 +205,6 @@ export class NgxSonnerToaster {
 
   protected setHeight(id: ToastT['id'], height: number) {
     this.heights.update(heights => new Map(heights).set(id, height));
-  }
-
-  protected deleteHeight(id: ToastT['id']) {
-    this.heights.update(heights => {
-      const next = new Map(heights);
-      next.delete(id);
-      return next;
-    });
   }
 
   protected handleBlur(event: FocusEvent) {

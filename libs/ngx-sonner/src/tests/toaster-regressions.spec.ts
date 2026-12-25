@@ -109,8 +109,7 @@ describe('Toaster regressions', () => {
       expect(queryByText('Step 2')).not.toBeNull();
 
       list.dispatchEvent(new MouseEvent('mouseleave'));
-      await sleep(450);
-      expect(queryByText('Step 2')).toBeNull();
+      await vi.waitFor(() => expect(queryByText('Step 2')).toBeNull(), 2000);
     });
   });
 
@@ -142,16 +141,117 @@ describe('Toaster regressions', () => {
 
       expect(queryByText('Early toast')).not.toBeNull();
     });
+  });
 
-    it('should remove a toast updated with delete', async () => {
-      const { queryByText } = await setup();
+  describe('dismiss', () => {
+    it('should play the exit animation before removing the toast', async () => {
+      const { container, queryByText } = await setup();
+      const onDismiss = vi.fn();
 
-      const id = toast('To delete', { duration: Infinity });
+      const id = toast('Closing', { duration: Infinity, onDismiss });
+      toast('Other', { duration: Infinity });
       await sleep(50);
-      toast('To delete', { id, duration: Infinity, delete: true });
+      expect(toast.dismiss(id)).toBe(id);
+      await sleep(50);
+
+      expect(getToast(container, 'Closing').dataset['removed']).toBe('true');
+      expect(getToast(container, 'Other').dataset['removed']).toBe('false');
+      await sleep(300);
+      expect(queryByText('Closing')).toBeNull();
+      expect(queryByText('Other')).not.toBeNull();
+      expect(onDismiss).not.toHaveBeenCalled();
+    });
+
+    it('should close every toast without an id', async () => {
+      const { container } = await setup();
+      const removed = () =>
+        Array.from(
+          container.querySelectorAll<HTMLElement>('[data-sonner-toast]')
+        ).map(element => element.dataset['removed']);
+
+      toast('First', { duration: Infinity });
+      toast('Second', { duration: Infinity, position: 'top-left' });
+      await sleep(50);
+      toast.dismiss();
+      await sleep(50);
+
+      expect(removed()).toEqual(['true', 'true']);
+      await sleep(300);
+      expect(removed()).toEqual([]);
+    });
+
+    it('should keep open a toast updated while it is closing', async () => {
+      const { container } = await setup();
+
+      const id = toast('Closing', { duration: Infinity });
+      await sleep(50);
+      toast.dismiss(id);
+      await sleep(50);
+      toast('Updated', { id, duration: Infinity });
       await sleep(400);
 
-      expect(queryByText('To delete')).toBeNull();
+      expect(getToast(container, 'Updated').dataset['removed']).toBe('false');
+    });
+
+    it('should remove the toasts when there is no toaster', async () => {
+      toast('Without toaster');
+      toast.dismiss();
+      await sleep(300);
+
+      expect(toastState.toasts()).toEqual([]);
+    });
+
+    it('should keep the offset of a closing toast and move the others', async () => {
+      const { container } = await setup();
+      const offsetOf = (text: string) =>
+        getToast(container, text).style.getPropertyValue('--offset');
+
+      toast('Third', { duration: Infinity });
+      const id = toast('Second', { duration: Infinity });
+      toast('First', { duration: Infinity });
+      await sleep(50);
+      expect([offsetOf('Second'), offsetOf('Third')]).toEqual(['14px', '28px']);
+
+      toast.dismiss(id);
+      await sleep(50);
+      expect([offsetOf('Second'), offsetOf('Third')]).toEqual(['14px', '14px']);
+    });
+
+    it('should call onDismiss once when the close button is clicked twice', async () => {
+      const { query, click } = await setup({ closeButton: true });
+      const onDismiss = vi.fn();
+
+      toast('Closing', { onDismiss });
+      await sleep(50);
+      await click(query('[data-close-button]'));
+      await click(query('[data-close-button]'));
+
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('loading', () => {
+    it('should stay open until it is updated', async () => {
+      const { queryByText } = await setup({ duration: 100 });
+
+      const id = toast.loading('Loading');
+      await sleep(500);
+      expect(queryByText('Loading')).not.toBeNull();
+
+      toast.success('Loaded', { id });
+      await sleep(50);
+      expect(queryByText('Loaded')).not.toBeNull();
+      await sleep(500);
+      expect(queryByText('Loaded')).toBeNull();
+    });
+
+    it('should close after its own duration', async () => {
+      const { queryByText } = await setup();
+
+      toast.loading('Loading', { duration: 100 });
+      await sleep(500);
+
+      expect(queryByText('Loading')).toBeNull();
     });
   });
 

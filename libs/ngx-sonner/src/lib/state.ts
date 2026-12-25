@@ -1,5 +1,7 @@
 import { signal, Type, untracked } from '@angular/core';
+import { TIME_BEFORE_UNMOUNT } from './internal/constants';
 import {
+  ActiveToast,
   ExternalToast,
   PromiseData,
   PromiseT,
@@ -10,7 +12,8 @@ import {
 let toastsCounter = 0;
 
 function createToastState() {
-  const toasts = signal<ToastT[]>([]);
+  const toasts = signal<ActiveToast[]>([]);
+  const removals = new Map<ToastT['id'], ReturnType<typeof setTimeout>>();
 
   function create(
     data: ExternalToast & {
@@ -28,7 +31,9 @@ function createToastState() {
     const dismissible = data.dismissible ?? true;
     const type = data.type ?? 'default';
 
-    const changes = { ...rest, id, title, dismissible, type };
+    const changes = { ...rest, id, title, dismissible, type, closing: false };
+
+    cancelRemoval(id);
 
     if (untracked(toasts).some(toast => toast.id === id)) {
       toasts.update(prev =>
@@ -41,14 +46,40 @@ function createToastState() {
     return id;
   }
 
+  /**
+   * Closes a toast, or all of them without an id. They stay in the state until
+   * their exit animation ends.
+   */
   function dismiss(id?: number | string) {
-    if (id === undefined) {
-      toasts.set([]);
-      return;
+    const ids = untracked(toasts)
+      .filter(toast => !toast.closing && (id === undefined || toast.id === id))
+      .map(toast => toast.id);
+
+    if (ids.length > 0) {
+      toasts.update(prev =>
+        prev.map(toast =>
+          ids.includes(toast.id) ? { ...toast, closing: true } : toast
+        )
+      );
+      for (const id of ids) {
+        removals.set(
+          id,
+          setTimeout(() => remove(id), TIME_BEFORE_UNMOUNT)
+        );
+      }
     }
-    toasts.update(prev => prev.filter(toast => toast.id !== id));
 
     return id;
+  }
+
+  function remove(id: number | string) {
+    removals.delete(id);
+    toasts.update(prev => prev.filter(toast => toast.id !== id));
+  }
+
+  function cancelRemoval(id: number | string) {
+    clearTimeout(removals.get(id));
+    removals.delete(id);
   }
 
   function message(message: string | Type<unknown>, data?: ExternalToast) {
@@ -147,6 +178,8 @@ function createToastState() {
   }
 
   function reset() {
+    for (const timeoutId of removals.values()) clearTimeout(timeoutId);
+    removals.clear();
     toasts.set([]);
   }
 

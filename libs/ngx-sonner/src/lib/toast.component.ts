@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   OnDestroy,
   output,
   signal,
@@ -15,11 +16,16 @@ import {
 } from '@angular/core';
 import { IconComponent } from './icon.component';
 import { cn } from './internal/cn';
-import { SWIPE_THRESHOLD, TIME_BEFORE_UNMOUNT } from './internal/constants';
+import { SWIPE_THRESHOLD } from './internal/constants';
 import { ToastTimer } from './internal/toast-timer';
 import { LoaderComponent } from './loader.component';
 import { toastState } from './state';
-import { Position, ToastIconTemplates, ToastOptions, ToastT } from './types';
+import {
+  ActiveToast,
+  Position,
+  ToastIconTemplates,
+  ToastOptions,
+} from './types';
 
 @Component({
   selector: 'li[ngx-sonner-toast]',
@@ -156,7 +162,7 @@ import { Position, ToastIconTemplates, ToastOptions, ToastT } from './types';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToastComponent implements OnDestroy {
-  toast = input.required<ToastT>();
+  toast = input.required<ActiveToast>();
   /** Options of the toaster, which those of the toast override. */
   options = input.required<ToastOptions>();
   index = input.required<number>();
@@ -173,16 +179,32 @@ export class ToastComponent implements OnDestroy {
   iconTemplates = input.required<ToastIconTemplates>();
 
   heightChange = output<number>();
-  /** Emits when the exit animation starts. */
-  closing = output<void>();
 
   protected readonly cn = cn;
   protected readonly mounted = signal(false);
-  protected readonly removed = signal(false);
-  protected readonly swiping = signal(false);
-  protected readonly swipeOut = signal(false);
-  private readonly swipeAmount = signal<number | null>(null);
-  private readonly offsetBeforeRemove = signal(0);
+  protected readonly removed = computed(() => this.toast().closing);
+  protected readonly swiping = linkedSignal<boolean, boolean>({
+    source: this.removed,
+    computation: (removed, previous) => removed && !!previous?.value,
+  });
+  protected readonly swipeOut = linkedSignal<boolean, boolean>({
+    source: this.removed,
+    computation: (removed, previous) => removed && !!previous?.value,
+  });
+  private readonly swipeAmount = linkedSignal<boolean, number | null>({
+    source: this.removed,
+    computation: (removed, previous) =>
+      removed ? (previous?.value ?? null) : null,
+  });
+  /** Offset of the toast, which does not change while it is closing. */
+  private readonly currentOffset = linkedSignal<
+    { offset: number; removed: boolean },
+    number
+  >({
+    source: () => ({ offset: this.offset(), removed: this.removed() }),
+    computation: ({ offset, removed }, previous) =>
+      removed ? (previous?.value ?? offset) : offset,
+  });
   private readonly height = signal(0);
 
   protected readonly type = computed(() => this.toast().type ?? 'default');
@@ -216,13 +238,12 @@ export class ToastComponent implements OnDestroy {
     );
   });
   protected readonly styles = computed(() => {
-    const offset = this.removed() ? this.offsetBeforeRemove() : this.offset();
     const swipeAmount = this.swipeAmount();
     return {
       '--index': `${this.index()}`,
       '--toasts-before': `${this.index()}`,
       '--z-index': `${this.stackSize() - this.index()}`,
-      '--offset': `${offset}px`,
+      '--offset': `${this.currentOffset()}px`,
       '--initial-height': this.expandByDefault()
         ? 'auto'
         : `${this.height()}px`,
@@ -235,7 +256,9 @@ export class ToastComponent implements OnDestroy {
   /** Milliseconds until the toast closes, or `null` if it stays open. */
   private readonly autoCloseDuration = computed(() => {
     const toast = this.toast();
-    if (toast.promise && this.loading()) return null;
+    if (this.loading() && (toast.promise || toast.duration === undefined)) {
+      return null;
+    }
 
     const duration =
       toast.duration ?? this.options().duration ?? this.duration();
@@ -245,7 +268,7 @@ export class ToastComponent implements OnDestroy {
   private readonly element: HTMLElement = inject(ElementRef).nativeElement;
   private readonly timer = new ToastTimer(() => {
     this.toast().onAutoClose?.(this.toast());
-    this.deleteToast();
+    this.close();
   });
   private pointerStart: { x: number; y: number } | null = null;
 
@@ -260,12 +283,6 @@ export class ToastComponent implements OnDestroy {
         this.timer.pause();
       } else {
         this.timer.resume();
-      }
-    });
-
-    effect(() => {
-      if (this.toast().delete) {
-        untracked(() => this.deleteToast());
       }
     });
 
@@ -284,16 +301,8 @@ export class ToastComponent implements OnDestroy {
     this.timer.stop();
   }
 
-  private deleteToast() {
-    if (this.removed()) return;
-
-    this.timer.stop();
-    this.offsetBeforeRemove.set(this.offset());
-    this.removed.set(true);
-    this.closing.emit();
-
-    const { id } = this.toast();
-    setTimeout(() => toastState.dismiss(id), TIME_BEFORE_UNMOUNT);
+  private close() {
+    toastState.dismiss(this.toast().id);
   }
 
   /** Measures the content, whose height is fixed by the styles once mounted. */
@@ -312,7 +321,6 @@ export class ToastComponent implements OnDestroy {
   protected onPointerDown(event: PointerEvent) {
     if (this.loading() || !this.toast().dismissible) return;
 
-    this.offsetBeforeRemove.set(this.offset());
     const target = event.target as HTMLElement;
     // Ensure we maintain correct pointer capture even when going outside the toast (e.g. when swiping)
     target.setPointerCapture(event.pointerId);
@@ -329,10 +337,9 @@ export class ToastComponent implements OnDestroy {
     this.pointerStart = null;
     // Remove only if threshold is met
     if (Math.abs(this.swipeAmount() ?? 0) >= SWIPE_THRESHOLD) {
-      this.offsetBeforeRemove.set(this.offset());
-      this.toast().onDismiss?.(this.toast());
-      this.deleteToast();
       this.swipeOut.set(true);
+      this.toast().onDismiss?.(this.toast());
+      this.close();
       return;
     }
 
@@ -361,23 +368,24 @@ export class ToastComponent implements OnDestroy {
   }
 
   protected onCloseButtonClick() {
-    if (this.loading() || !this.toast().dismissible) return;
-    this.deleteToast();
+    if (this.removed() || this.loading() || !this.toast().dismissible) return;
+    this.close();
     this.toast().onDismiss?.(this.toast());
   }
 
   protected onCancelClick(event: MouseEvent) {
     const toast = this.toast();
-    if (!toast.dismissible) return;
+    if (toast.closing || !toast.dismissible) return;
     toast.cancel?.onClick?.(event);
     if (event.defaultPrevented) return;
-    this.deleteToast();
+    this.close();
   }
 
   protected onActionClick(event: MouseEvent) {
     const toast = this.toast();
+    if (toast.closing) return;
     toast.action?.onClick(event);
     if (event.defaultPrevented) return;
-    this.deleteToast();
+    this.close();
   }
 }

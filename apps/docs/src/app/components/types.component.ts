@@ -4,9 +4,9 @@ import { CodeBlockComponent } from './code-block.component';
 import { CustomComponent } from './custom.component';
 
 @Component({
-    selector: 'docs-types',
-    imports: [CodeBlockComponent],
-    template: `
+  selector: 'docs-types',
+  imports: [CodeBlockComponent],
+  template: `
     <div>
       <h2>Types</h2>
       <p>
@@ -27,7 +27,7 @@ import { CustomComponent } from './custom.component';
       <docs-code-block [code]="activeType().snippet" />
     </div>
   `,
-    changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TypeComponent {
   allTypes = [
@@ -118,9 +118,12 @@ toast.promise(promise, {
     },
     {
       name: 'Loading',
-      snippet: "toast.loading('Loading...')",
+      snippet: `const id = toast.loading('Loading...');
+
+setTimeout(() => toast.success('Loaded', { id }), 3000);`,
       action: () => {
-        toast.loading('Loading...');
+        const id = toast.loading('Loading...');
+        setTimeout(() => toast.success('Loaded', { id }), 3000);
       },
     },
     {

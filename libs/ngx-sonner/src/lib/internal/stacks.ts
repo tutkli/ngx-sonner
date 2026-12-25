@@ -1,10 +1,10 @@
-import { Position, ToastT } from '../types';
+import { ActiveToast, Position, ToastT } from '../types';
 import { GAP } from './constants';
 
 export type ToastHeights = ReadonlyMap<ToastT['id'], number>;
 
 export type StackedToast = {
-  toast: ToastT;
+  toast: ActiveToast;
   /** Distance in pixels to the edge of an expanded stack. */
   offset: number;
 };
@@ -18,10 +18,11 @@ export type ToastStack = {
 
 /**
  * Groups the toasts by position, starting with the default one, which is
- * always included. Toasts without a height do not take up space.
+ * always included. Toasts that are closing or without a height do not take
+ * up space.
  */
 export function createStacks(
-  toasts: ToastT[],
+  toasts: ActiveToast[],
   heights: ToastHeights,
   defaultPosition: Position
 ): ToastStack[] {
@@ -47,7 +48,7 @@ export function createStacks(
 
     stack.toasts.push({ toast, offset: Math.round(offset) });
 
-    if (height !== undefined) {
+    if (height !== undefined && !toast.closing) {
       stack.frontHeight ??= height;
       nextOffsets.set(position, offset + height + GAP);
     }

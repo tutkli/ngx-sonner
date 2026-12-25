@@ -35,12 +35,11 @@ CI runs the build, the library tests and lint.
 
 **Rendering.** `NgxSonnerToaster` renders one `<ol>` per stack returned by `createStacks()` (`internal/stacks.ts`), which groups the toasts by position, with the toaster's own `position` first, and computes the offset of each one. The toaster passes its options down to `ToastComponent`, whose host is the `<li>`, and there the per-toast options take priority.
 
-**Heights.** CSS fixes the height of mounted toasts, so `ToastComponent` measures its content after rendering and whenever its toast changes, and emits `heightChange`. The toaster keeps the heights; a toast without one, such as one that is closing, takes up no space in the stack.
+**Heights.** CSS fixes the height of mounted toasts, so `ToastComponent` measures its content after rendering and whenever its toast changes, and emits `heightChange`. The toaster keeps the heights; a toast without one, and one that is closing, take up no space in the stack.
 
-**Toast lifecycle.** Calling `toast()` with an existing `id` replaces only that toast object in the state. `ToastComponent` restarts its `ToastTimer` (`internal/toast-timer.ts`) when its toast changes, so the other toasts must keep their identity; promise toasts use the same path to go from loading to success/error. The timer is paused while the toaster is expanded or being interacted with. There are two removal paths:
+**Toast lifecycle.** Calling `toast()` with an existing `id` replaces only that toast object in the state. `ToastComponent` restarts its `ToastTimer` (`internal/toast-timer.ts`) when its toast changes, so the other toasts must keep their identity; promise toasts use the same path to go from loading to success/error. The timer is paused while the toaster is expanded or being interacted with.
 
-- `ToastComponent.deleteToast()` (timer, swipe, buttons) sets `removed`, waits `TIME_BEFORE_UNMOUNT` for the exit animation, then calls `toastState.dismiss(id)`.
-- `toast.dismiss()` removes the toast from state immediately, with no exit animation or `onDismiss` callback.
+Every toast is closed with `toastState.dismiss()`, called by `ToastComponent` (timer, swipe, buttons) and by `toast.dismiss()`. It marks the toast as `closing`, which starts the exit animation, and removes it from the state after `TIME_BEFORE_UNMOUNT`, even if no toaster is rendered. Calling `toast()` with its `id` in the meantime keeps it open. `onDismiss` and `onAutoClose` are called by `ToastComponent`, so `toast.dismiss()` does not call them.
 
 **Styling is driven by data attributes and CSS variables.** The components set `data-*` attributes (`data-mounted`, `data-removed`, `data-expanded`...) and variables (`--offset`, `--toasts-before`, `--swipe-amount`...), and `toaster.component.css` implements all positioning, stacking and animation from them. It uses `ViewEncapsulation.None`, so its rules are global. Consumers can override the defaults through `--ngx-sonner-*` variables, so new themeable values should follow the same `var(--ngx-sonner-<name>, <default>)` pattern. Values such as `TIME_BEFORE_UNMOUNT` in `internal/constants.ts` must stay in sync with the CSS.
 
