@@ -59,6 +59,7 @@ import { ToastTypes } from './types';
       }
     }
   `,
+  host: { 'aria-hidden': 'true' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IconComponent {

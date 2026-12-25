@@ -15,7 +15,9 @@ import {
   PLATFORM_ID,
   signal,
   TemplateRef,
+  untracked,
   viewChild,
+  viewChildren,
   ViewEncapsulation,
 } from '@angular/core';
 import {
@@ -37,17 +39,24 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
   host: {
     '(document:keydown)': 'handleKeydown($event)',
     '(document:visibilitychange)': 'handleVisibilityChange()',
+    '(document:pointerup)': 'interacting.set(false)',
+    '(document:pointercancel)': 'interacting.set(false)',
   },
   template: `
-    @if (isBrowser && toasts().length > 0) {
+    @if (isBrowser) {
       <section
         #containerRef
         data-sonner-container
+        aria-live="polite"
+        aria-relevant="additions text"
+        aria-atomic="false"
         [attr.aria-label]="
           containerAriaLabel() ?? 'Notifications ' + hotKeyLabel()
         "
-        [tabIndex]="-1">
-        @for (stack of stacks(); track stack.position) {
+        [tabIndex]="-1"
+        (focusin)="handleFocusIn($event)"
+        (focusout)="handleFocusOut($event)">
+        @for (stack of visibleStacks(); track stack.position) {
           <ol
             #listRef
             [tabIndex]="-1"
@@ -57,14 +66,10 @@ import { ToasterProps, ToastIconTemplates, ToastT } from './types';
             [attr.dir]="dir() === 'auto' ? getDocumentDirection() : dir()"
             [attr.data-y-position]="stack.position.split('-')[0]"
             [attr.data-x-position]="stack.position.split('-')[1]"
-            (blur)="handleBlur($event)"
-            (focus)="handleFocus($event)"
             (mouseenter)="expanded.set(true)"
             (mousemove)="expanded.set(true)"
             (mouseleave)="handleMouseLeave()"
             (pointerdown)="handlePointerDown($event)"
-            (pointerup)="interacting.set(false)"
-            (pointercancel)="interacting.set(false)"
             [style.--front-toast-height.px]="stack.frontHeight"
             [style]="toasterStyles()">
             @for (
@@ -162,6 +167,10 @@ export class NgxSonnerToaster {
     createStacks(this.toasts(), this.heights(), this.position(), this.gap())
   );
 
+  protected readonly visibleStacks = computed(() =>
+    this.toasts().length > 0 ? this.stacks() : []
+  );
+
   protected readonly expanded = linkedSignal<ToastT[], boolean>({
     source: this.toasts,
     computation: (toasts, previous) =>
@@ -174,9 +183,14 @@ export class NgxSonnerToaster {
     return this.prefersDark() ? 'dark' : 'light';
   });
   protected readonly interacting = signal(false);
+  private readonly keyboardFocused = signal(false);
   private readonly documentHidden = signal(this.isBrowser && document.hidden);
   protected readonly paused = computed(
-    () => this.expanded() || this.interacting() || this.documentHidden()
+    () =>
+      this.expanded() ||
+      this.interacting() ||
+      this.keyboardFocused() ||
+      this.documentHidden()
   );
 
   protected readonly loadingIcon = contentChild('loadingIcon', {
@@ -208,7 +222,8 @@ export class NgxSonnerToaster {
 
   private readonly containerRef =
     viewChild<ElementRef<HTMLElement>>('containerRef');
-  private readonly listRef = viewChild<ElementRef<HTMLOListElement>>('listRef');
+  private readonly listRefs =
+    viewChildren<ElementRef<HTMLOListElement>>('listRef');
   private lastFocusedElement: HTMLElement | null = null;
   private isFocusWithin = false;
 
@@ -227,6 +242,7 @@ export class NgxSonnerToaster {
     if (this.isBrowser) {
       this.trackColorScheme();
       this.attachContainer();
+      this.restoreFocusOfRemovedToasts();
     } else {
       toastState.reset();
     }
@@ -236,30 +252,55 @@ export class NgxSonnerToaster {
     this.heights.update(heights => new Map(heights).set(id, height));
   }
 
-  protected handleBlur(event: FocusEvent) {
-    if (
-      this.isFocusWithin &&
-      !(event.target as HTMLOListElement).contains(
-        event.relatedTarget as HTMLElement
-      )
-    ) {
-      this.isFocusWithin = false;
-      this.lastFocusedElement?.focus({ preventScroll: true });
-      this.lastFocusedElement = null;
-    }
-  }
-
-  protected handleFocus(event: FocusEvent) {
-    const isNotDismissible =
-      event.target instanceof HTMLElement &&
-      event.target.dataset['dismissible'] === 'false';
-
-    if (isNotDismissible) return;
-
+  protected handleFocusIn(event: FocusEvent) {
     if (!this.isFocusWithin) {
       this.isFocusWithin = true;
       this.lastFocusedElement = event.relatedTarget as HTMLElement | null;
     }
+    this.keyboardFocused.set(
+      (event.target as HTMLElement).matches(':focus-visible')
+    );
+  }
+
+  /** The focus stays in the toasts when the window loses it. */
+  protected handleFocusOut(event: FocusEvent) {
+    const container = event.currentTarget as HTMLElement;
+    const nextElement = event.relatedTarget as HTMLElement | null;
+    if (
+      container.contains(nextElement) ||
+      container.contains(document.activeElement)
+    ) {
+      return;
+    }
+    this.leaveFocus(nextElement === null);
+  }
+
+  /**
+   * Collapses the toasts and returns the focus to where it was if the user was
+   * using the keyboard.
+   */
+  private leaveFocus(restore: boolean) {
+    const element = this.lastFocusedElement;
+    const wasKeyboardFocused = this.keyboardFocused();
+
+    this.isFocusWithin = false;
+    this.lastFocusedElement = null;
+    this.keyboardFocused.set(false);
+    if (!wasKeyboardFocused) return;
+
+    this.expanded.set(false);
+    if (restore) element?.focus({ preventScroll: true });
+  }
+
+  /** Browsers may not report that a removed element had the focus. */
+  private restoreFocusOfRemovedToasts() {
+    afterRenderEffect(() => {
+      this.toasts();
+      const container = this.containerRef()?.nativeElement;
+      if (this.isFocusWithin && !container?.contains(document.activeElement)) {
+        untracked(() => this.leaveFocus(true));
+      }
+    });
   }
 
   protected handlePointerDown(event: MouseEvent) {
@@ -278,25 +319,31 @@ export class NgxSonnerToaster {
   }
 
   protected handleKeydown(event: KeyboardEvent) {
-    const listRef = this.listRef()?.nativeElement;
-    if (!listRef) return;
+    if (this.toasts().length === 0) return;
 
-    const isHotkeyPressed = this.hotKey().every(
-      key => (event as never)[key] || event.code === key
-    );
+    const hotKey = this.hotKey();
+    const isHotkeyPressed =
+      hotKey.length > 0 &&
+      hotKey.every(key => (event as never)[key] || event.code === key);
 
     if (isHotkeyPressed) {
       this.expanded.set(true);
-      listRef.focus();
+      this.focusNewestStack();
     }
 
     if (
       event.code === 'Escape' &&
-      (document.activeElement === listRef ||
-        listRef.contains(document.activeElement))
+      this.containerRef()?.nativeElement.contains(document.activeElement)
     ) {
       this.expanded.set(false);
     }
+  }
+
+  private focusNewestStack() {
+    const index = this.visibleStacks().findIndex(
+      ({ toasts }) => toasts[0]?.toast.id === this.newestToastId()
+    );
+    this.listRefs()[index]?.nativeElement.focus();
   }
 
   protected handleVisibilityChange() {

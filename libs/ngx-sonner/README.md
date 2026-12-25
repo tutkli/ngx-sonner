@@ -492,11 +492,13 @@ toast('Event has been created', {
 
 ### Keyboard focus
 
-You can focus on the toast area by pressing ⌥/alt + T. You can override it by providing an array of `event.code` values for each key.
+You can focus on the toast area by pressing ⌥/alt + T. The toasts stay open while you navigate them with the keyboard, and the focus goes back to where it was when you leave them. You can override it by providing an array of `event.code` values for each key.
 
 ```html
 <ngx-sonner-toaster [hotKey]="['KeyC']" />
 ```
+
+Use an empty array to disable the shortcut.
 
 ### Accessible label
 

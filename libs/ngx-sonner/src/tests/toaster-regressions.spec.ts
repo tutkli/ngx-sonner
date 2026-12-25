@@ -177,6 +177,144 @@ describe('Toaster regressions', () => {
     });
   });
 
+  describe('update', () => {
+    it('should replace a custom component with a message', async () => {
+      const { query, queryByText } = await setup();
+
+      const id = toast.custom(ToastRefTestComponent, { duration: Infinity });
+      await sleep(50);
+      toast.success('Done', { id });
+      await sleep(50);
+
+      expect(query('.revert')).toBeNull();
+      expect(queryByText('Done')).not.toBeNull();
+    });
+
+    it('should not inherit the options of a toast that is closing', () => {
+      const id = toast('Old', { description: 'Old', position: 'top-left' });
+      toast.dismiss(id);
+      toast('New', { id });
+
+      const [updated] = toast.getToasts();
+      expect(updated.title).toBe('New');
+      expect(updated.description).toBeUndefined();
+      expect(updated.position).toBeUndefined();
+    });
+
+    it('should return the generated id of a custom toast', () => {
+      const id = toast.custom(ToastRefTestComponent, { id: '' });
+
+      expect(toast.getToasts()[0].id).toBe(id);
+    });
+  });
+
+  describe('keyboard', () => {
+    const pressHotKey = () =>
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'KeyT', altKey: true })
+      );
+
+    it('should ignore the shortcut when it is empty', async () => {
+      const { query } = await setup({ hotKey: [] });
+      toast('Toast', { duration: Infinity });
+      await sleep(50);
+
+      const trigger = query('[data-testid="trigger"]');
+      trigger?.focus();
+      pressHotKey();
+
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('should focus the list of the newest toast', async () => {
+      const { container } = await setup();
+      toast('Default', { duration: Infinity });
+      toast('Newest', { duration: Infinity, position: 'top-left' });
+      await sleep(50);
+
+      pressHotKey();
+
+      const list = getToast(container, 'Newest').closest('ol');
+      expect(document.activeElement).toBe(list);
+    });
+
+    it('should return the focus when leaving the toasts', async () => {
+      const { container, query } = await setup();
+      toast('Toast', { duration: Infinity });
+      await sleep(50);
+
+      const trigger = query('[data-testid="trigger"]');
+      trigger?.focus();
+      pressHotKey();
+      const element = getToast(container, 'Toast');
+      element.focus();
+      expect(document.activeElement).toBe(element);
+      element.blur();
+
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('should collapse the toasts when leaving them', async () => {
+      const { container } = await setup();
+      toast('Back', { duration: Infinity });
+      toast('Front', { duration: Infinity });
+      await sleep(50);
+      const front = getToast(container, 'Front');
+
+      pressHotKey();
+      await sleep(50);
+      expect(front.dataset['expanded']).toBe('true');
+      front.focus();
+      front.blur();
+      await sleep(50);
+
+      expect(front.dataset['expanded']).toBe('false');
+    });
+
+    it('should return the focus when the focused toast is closed', async () => {
+      const { container, query } = await setup();
+      const id = toast('Toast', { duration: Infinity });
+      await sleep(50);
+
+      const trigger = query('[data-testid="trigger"]');
+      trigger?.focus();
+      pressHotKey();
+      getToast(container, 'Toast').focus();
+      toast.dismiss(id);
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
+    it('should not take the focus from other elements', async () => {
+      const { container, query } = await setup();
+      toast('Toast', { duration: Infinity });
+      await sleep(50);
+      const other = document.createElement('input');
+      document.body.append(other);
+
+      query('[data-testid="trigger"]')?.focus();
+      getToast(container, 'Toast').focus();
+      other.focus();
+
+      expect(document.activeElement).toBe(other);
+      other.remove();
+    });
+
+    it('should not close a toast while it is focused', async () => {
+      const { container, queryByText } = await setup();
+      toast('Focused', { duration: 150 });
+      await sleep(50);
+
+      const element = getToast(container, 'Focused');
+      element.focus();
+      await sleep(500);
+      expect(queryByText('Focused')).not.toBeNull();
+
+      element.blur();
+      await vi.waitFor(() => expect(queryByText('Focused')).toBeNull(), 2000);
+    });
+  });
+
   describe('dismiss', () => {
     it('should play the exit animation before removing the toast', async () => {
       const { container, queryByText } = await setup();
@@ -370,16 +508,69 @@ describe('Toaster regressions', () => {
       expect(query('[data-sonner-container]')).toBeNull();
     });
 
-    it('should remove the container once there are no toasts', async () => {
+    it('should keep the live region without toasts', async () => {
       const { query } = await setup();
+      const region = query('[data-sonner-container]');
+      expect(region?.getAttribute('aria-live')).toBe('polite');
+      expect(region?.children).toHaveLength(0);
 
       toast('Outside');
       await sleep(50);
+      expect(query('[data-sonner-container]')).toBe(region);
       toast.dismiss();
 
-      await vi.waitFor(() =>
-        expect(query('[data-sonner-container]')).toBeNull()
+      await vi.waitFor(() => expect(region?.children).toHaveLength(0));
+      expect(region?.isConnected).toBe(true);
+    });
+
+    it('should use an alert only for the important toasts', async () => {
+      const { container } = await setup();
+
+      toast('Normal');
+      toast('Important', { important: true });
+      await sleep(50);
+
+      expect(getToast(container, 'Normal').getAttribute('role')).toBeNull();
+      expect(getToast(container, 'Important').getAttribute('role')).toBe(
+        'alert'
       );
+    });
+
+    it('should hide the decorative icons from assistive technologies', async () => {
+      const { container } = await setup({ closeButton: true });
+
+      toast.info('Info');
+      toast.loading('Loading');
+      await sleep(50);
+
+      for (const selector of [
+        'ngx-sonner-icon',
+        'ngx-sonner-loader',
+        '[data-close-button] svg',
+      ]) {
+        const icon = container.querySelector(selector);
+        expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      }
+    });
+
+    it('should resume the timers after a pressed toast is removed', async () => {
+      const { container, queryByText } = await setup();
+
+      const id = toast('Pressed', { duration: Infinity, dismissible: false });
+      await sleep(50);
+      getToast(container, 'Pressed')
+        .querySelector('[data-title]')
+        ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      toast.dismiss(id);
+      await vi.waitFor(() => expect(queryByText('Pressed')).toBeNull());
+      document.body.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true })
+      );
+
+      toast('Next', { duration: 100 });
+      await sleep(50);
+      expect(queryByText('Next')).not.toBeNull();
+      await vi.waitFor(() => expect(queryByText('Next')).toBeNull(), 2000);
     });
 
     it('should render the toasts inside the toaster', async () => {

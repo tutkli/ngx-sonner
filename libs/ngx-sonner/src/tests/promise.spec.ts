@@ -121,6 +121,41 @@ describe('toast.promise', () => {
     expect(await settled()).toMatchObject({ type: 'error', title: 'Oops' });
   });
 
+  it('should show the error thrown by the function of the promise', async () => {
+    toast.promise(
+      () => {
+        throw new Error('Offline');
+      },
+      { loading: 'Loading', error: error => `${error}` }
+    );
+
+    await vi.waitFor(() =>
+      expect(toast.getToasts()).toMatchObject([
+        { type: 'error', title: 'Error: Offline' },
+      ])
+    );
+  });
+
+  it('should keep the options if the toast was dismissed', async () => {
+    let resolve!: () => void;
+    const promise = new Promise<void>(done => (resolve = done));
+    const id = toast.promise(promise, {
+      loading: 'Loading',
+      success: 'Saved',
+      position: 'top-left',
+    });
+    toast.dismiss(id);
+    await sleep(300);
+    expect(toast.getToasts()).toEqual([]);
+
+    resolve();
+    await vi.waitFor(() =>
+      expect(toast.getToasts()).toMatchObject([
+        { id, title: 'Saved', position: 'top-left' },
+      ])
+    );
+  });
+
   it('should dismiss the toast without a message for the result', async () => {
     const onFinally = vi.fn();
     toast.promise(Promise.resolve(), {
