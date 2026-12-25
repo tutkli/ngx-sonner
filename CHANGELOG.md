@@ -1,3 +1,13 @@
+## [3.2.0](https://github.com/tutkli/ngx-sonner/compare/v3.1.0...v3.2.0) (2026-12-25)
+
+### Features
+
+* add icon templates and containerAriaLabel, and fix reported toast bugs ([878dd54](https://github.com/tutkli/ngx-sonner/commit/878dd5470e39bb5b2d9e306f46643b1a47f8f01e)), closes [#45](https://github.com/tutkli/ngx-sonner/issues/45) [#50](https://github.com/tutkli/ngx-sonner/issues/50) [#34](https://github.com/tutkli/ngx-sonner/issues/34) [#49](https://github.com/tutkli/ngx-sonner/issues/49) [#47](https://github.com/tutkli/ngx-sonner/issues/47) [#41](https://github.com/tutkli/ngx-sonner/issues/41) [#39](https://github.com/tutkli/ngx-sonner/issues/39) [#38](https://github.com/tutkli/ngx-sonner/issues/38)
+
+### Bug Fixes
+
+* **docs:** copy the displayed snippet instead of the install command ([be60228](https://github.com/tutkli/ngx-sonner/commit/be60228600e3fd9c8634b4ff48f60debdf99edbc))
+
 ## [3.1.0](https://github.com/tutkli/ngx-sonner/compare/v3.0.0...v3.1.0) (2025-03-28)
 
 
