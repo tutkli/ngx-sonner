@@ -25,7 +25,7 @@ import {
 import { AsComponentPipe } from './pipes/as-component.pipe';
 import { IsStringPipe } from './pipes/is-string.pipe';
 import { toastState } from './state';
-import { ToastIconTemplates, ToastProps } from './types';
+import { ToastClassnames, ToastIconTemplates, ToastProps } from './types';
 
 @Component({
   selector: 'ngx-sonner-toast',
@@ -252,7 +252,7 @@ export class ToastComponent implements AfterViewInit, OnDestroy {
 
   toastRef = viewChild.required<ElementRef<HTMLLIElement>>('toastRef');
 
-  classes: any = computed(() => ({
+  classes = computed<ToastClassnames>(() => ({
     ...defaultClasses,
     ...this._classes(),
   }));

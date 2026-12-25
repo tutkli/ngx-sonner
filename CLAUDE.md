@@ -4,25 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-`ngx-sonner` is an Angular port of the React toast library [sonner](https://github.com/emilkowalski/sonner). Nx workspace (npm, Node version in `.node-version`) with two projects:
+`ngx-sonner` is an Angular port of the React toast library [sonner](https://github.com/emilkowalski/sonner). Angular CLI workspace (pnpm, Node version in `.node-version`) with two projects:
 
-- `libs/ngx-sonner`: the published library (Angular >= 19 peer dependency).
-- `apps/docs`: the documentation/demo site, deployed to GitHub Pages. It imports the library from source through the `ngx-sonner` path alias in `tsconfig.base.json`, so library changes show up live when serving the docs.
+- `libs/ngx-sonner`: the published library (Angular >= 22 peer dependency), built with `@angular/build:library`, which takes the entry point from `exports` in its `package.json`.
+- `apps/docs`: the documentation/demo site, deployed to GitHub Pages. It imports the library from source through the `ngx-sonner` path alias in `tsconfig.json`, so library changes show up live when serving the docs.
 
 ## Commands
 
 ```bash
-npm ci
-npm run start:docs        # serve the docs app
-npm run build             # build library and docs
-npm run build:lib         # build only the library, into dist/libs/ngx-sonner
-npm test                  # library tests (Jest)
-npx nx test ngx-sonner --testNamePattern="custom duration"   # single test
-npx nx lint ngx-sonner    # or: npx nx lint docs
-npm run prettify          # Prettier, also organizes imports; rewrites the whole repo
+pnpm install
+pnpm start:docs           # serve the docs app
+pnpm build                # build library and docs
+pnpm build:lib            # build only the library, into dist/libs/ngx-sonner
+pnpm test                 # library tests (Vitest); watches in a terminal, add --watch=false to run once
+pnpm test --filter="custom duration"   # tests whose name matches
+pnpm lint                 # ESLint for both projects
+pnpm prettify             # Prettier, also organizes imports; rewrites the whole repo
 ```
 
-CI runs only the build and the library tests, not lint.
+CI runs the build, the library tests and lint.
 
 ## Architecture
 
@@ -46,10 +46,10 @@ CI runs only the build and the library tests, not lint.
 
 ## Conventions
 
-- Components are standalone (the Angular 19 default, so `standalone: true` is omitted), `OnPush` and signal-based (`input()`, `computed()`, `viewChild()`), with inline templates. Writable state derived from other signals uses `linkedSignal` rather than an `effect` that sets a signal. The library must work zoneless: the docs app and the tests both use `provideExperimentalZonelessChangeDetection()`, so state that affects the view has to live in signals.
+- Components are standalone (the default, so `standalone: true` is omitted), `OnPush` and signal-based (`input()`, `computed()`, `viewChild()`), with inline templates. Writable state derived from other signals uses `linkedSignal` rather than an `effect` that sets a signal. The library must work zoneless, which is the default for the docs app and the tests, so state that affects the view has to live in signals.
 - Guard browser-only APIs with `isPlatformBrowser`, as the toaster does.
 - Selector prefixes: `ngx-sonner` in the library, `docs` in the docs app.
-- Tests use Testing Library through the `ToasterTestComponent` wrapper with real timers (`sleep`). To test a toaster input that the wrapper does not expose, add it there.
+- Tests use `TestBed` through the `render` helper in `tests/utils.ts` and the `ToasterTestComponent` wrapper, with real timers (`sleep`). To test a toaster input that the wrapper does not expose, add it there.
 - `README.md` and `libs/ngx-sonner/README.md` share the same content; update both.
 
 ## Releases
