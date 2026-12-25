@@ -1,19 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  model,
-  signal,
-} from '@angular/core';
+import { Component, computed, model, signal } from '@angular/core';
 import { toast } from 'ngx-sonner';
-import { CodeBlockComponent } from './code-block.component';
-import { TestWithInputsComponent } from './test-with-inputs.component';
-import { TestComponent } from './test.component';
+import { CodeBlock } from '../code-block';
+import { HeadlessToast } from './headless-toast';
+import { MultilineToast } from './multiline-toast';
 
 @Component({
-    selector: 'docs-other',
-    imports: [CodeBlockComponent],
-    template: `
+  selector: 'docs-other-examples',
+  imports: [CodeBlock],
+  template: `
     <div>
       <h2>Other</h2>
       <div class="buttons">
@@ -30,16 +24,15 @@ import { TestComponent } from './test.component';
           </button>
         }
       </div>
-      <docs-code-block [code]="codeSnipped()" />
+      <docs-code-block [code]="codeSnippet()" />
     </div>
   `,
-    changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class OtherComponent {
-  closeButton = model.required<boolean>();
-  richColors = model.required<boolean>();
+export class OtherExamples {
+  readonly closeButton = model.required<boolean>();
+  readonly richColors = model.required<boolean>();
 
-  allTypes = [
+  protected readonly allTypes = [
     {
       name: 'Rich Colors Success',
       snippet: "toast.success('Event has been created')",
@@ -86,33 +79,33 @@ export class OtherComponent {
     },
     {
       name: 'Headless',
-      snippet: `toast.custom(HeadlessToastComponent, {
+      snippet: `toast.custom(HeadlessToast, {
   componentProps: {
     eventName: 'Louvre Museum'
   }
 })
 
-// Inside HeadlessToastComponent:
+// Inside HeadlessToast:
 toastRef = inject(ToastRef);
 
 close() {
   this.toastRef.dismiss();
 }`,
       action: () => {
-        toast.custom(TestComponent, {
+        toast.custom(HeadlessToast, {
           componentProps: { eventName: 'Louvre Museum' },
         });
       },
     },
     {
       name: 'Custom with properties',
-      snippet: `toast.warning(TestWithInputsComponent, {
+      snippet: `toast.warning(MultilineToast, {
   componentProps: {
     message: 'This is <br />multiline message',
   }
 })`,
       action: () => {
-        toast.warning(TestWithInputsComponent, {
+        toast.warning(MultilineToast, {
           componentProps: {
             message: 'This is <br />multiline message',
           },
@@ -121,8 +114,8 @@ close() {
     },
   ];
 
-  activeType = signal(this.allTypes[0]);
-  codeSnipped = computed(
+  protected readonly activeType = signal(this.allTypes[0]);
+  protected readonly codeSnippet = computed(
     () =>
       `//html
 <ngx-sonner-toaster ${this.richColors() ? 'richColors' : ''} ${this.closeButton() ? 'closeButton' : ''} />

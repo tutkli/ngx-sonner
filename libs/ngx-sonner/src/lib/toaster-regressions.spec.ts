@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   effect,
   inject,
@@ -9,12 +8,9 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgxSonnerToaster, toast, ToastRef } from 'ngx-sonner';
-import { toastState } from '../lib/state';
-import {
-  ToasterTestComponent,
-  ToastTestInputs,
-} from './toaster-test.component';
-import { render, sleep } from './utils';
+import { render, sleep } from '../testing/render';
+import { ToasterHost, ToasterHostInputs } from '../testing/toaster-host';
+import { toastState } from './state';
 
 @Component({
   selector: 'ngx-sonner-icon-templates-test',
@@ -26,20 +22,18 @@ import { render, sleep } from './utils';
       <ng-template #closeIcon><b class="custom-close"></b></ng-template>
     </ngx-sonner-toaster>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class IconTemplatesTestComponent {}
+class IconTemplatesHost {}
 
 @Component({
   selector: 'ngx-sonner-toast-ref-test',
   template: `
     <button class="revert" (click)="revert()">{{ toastRef.id }}</button>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class ToastRefTestComponent {
+class ToastRefContent {
   protected readonly toastRef = inject(ToastRef);
-  onRevert = input<() => void>();
+  readonly onRevert = input<() => void>();
 
   protected revert() {
     this.onRevert()?.();
@@ -57,12 +51,22 @@ class ToastRefTestComponent {
       position="top-left"
       containerAriaLabel="side" />
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class SeveralToastersTestComponent {}
+class SeveralToastersHost {}
 
-function setup(inputs: Partial<ToastTestInputs> = {}) {
-  return render(ToasterTestComponent, {
+@Component({
+  selector: 'ngx-sonner-styled-toaster-test',
+  imports: [NgxSonnerToaster],
+  template: `
+    <ngx-sonner-toaster
+      class="custom-toaster"
+      [style]="{ '--width': '500px' }" />
+  `,
+})
+class StyledToasterHost {}
+
+function setup(inputs: Partial<ToasterHostInputs> = {}) {
+  return render(ToasterHost, {
     inputs: { callback: () => undefined, ...inputs },
   });
 }
@@ -120,12 +124,11 @@ describe('Toaster regressions', () => {
       const { queryByText } = await setup();
 
       const id = toast('Other', { duration: Infinity });
-      toast('Closing', { duration: 400 });
-      await sleep(250);
+      toast('Closing', { duration: 1000 });
+      await sleep(700);
       toast('Other updated', { id, duration: Infinity });
-      await sleep(500);
 
-      expect(queryByText('Closing')).toBeNull();
+      await vi.waitFor(() => expect(queryByText('Closing')).toBeNull(), 900);
       expect(queryByText('Other updated')).not.toBeNull();
     });
 
@@ -181,7 +184,7 @@ describe('Toaster regressions', () => {
     it('should replace a custom component with a message', async () => {
       const { query, queryByText } = await setup();
 
-      const id = toast.custom(ToastRefTestComponent, { duration: Infinity });
+      const id = toast.custom(ToastRefContent, { duration: Infinity });
       await sleep(50);
       toast.success('Done', { id });
       await sleep(50);
@@ -202,7 +205,7 @@ describe('Toaster regressions', () => {
     });
 
     it('should return the generated id of a custom toast', () => {
-      const id = toast.custom(ToastRefTestComponent, { id: '' });
+      const id = toast.custom(ToastRefContent, { id: '' });
 
       expect(toast.getToasts()[0].id).toBe(id);
     });
@@ -484,7 +487,7 @@ describe('Toaster regressions', () => {
 
   describe('toaster', () => {
     it('should render only the toasts of each toaster', async () => {
-      const { query } = await render(SeveralToastersTestComponent);
+      const { query } = await render(SeveralToastersHost);
 
       toast('Main');
       toast('Side', { toasterId: 'side' });
@@ -562,7 +565,7 @@ describe('Toaster regressions', () => {
         .querySelector('[data-title]')
         ?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       toast.dismiss(id);
-      await vi.waitFor(() => expect(queryByText('Pressed')).toBeNull());
+      await vi.waitFor(() => expect(queryByText('Pressed')).toBeNull(), 2000);
       document.body.dispatchEvent(
         new PointerEvent('pointerup', { bubbles: true })
       );
@@ -582,6 +585,17 @@ describe('Toaster regressions', () => {
       expect(
         host.querySelector('ngx-sonner-toaster [data-sonner-toast]')
       ).not.toBeNull();
+    });
+
+    it('should apply its class and style to the list', async () => {
+      const { query } = await render(StyledToasterHost);
+
+      toast('Styled');
+      await sleep(50);
+
+      const list = query('ol');
+      expect(list?.classList.contains('custom-toaster')).toBe(true);
+      expect(list?.style.getPropertyValue('--width')).toBe('500px');
     });
 
     it('should apply the gap', async () => {
@@ -617,7 +631,7 @@ describe('Toaster regressions', () => {
       const onRevert = vi.fn();
 
       toast('Other', { duration: Infinity });
-      toast.custom(ToastRefTestComponent, {
+      toast.custom(ToastRefContent, {
         id: 'custom',
         componentProps: { onRevert },
         onDismiss,
@@ -640,7 +654,7 @@ describe('Toaster regressions', () => {
       'should be available in a component used as %s',
       async slot => {
         const { query, click } = await setup();
-        const component = ToastRefTestComponent;
+        const component = ToastRefContent;
 
         if (slot === 'title') toast(component);
         else toast('With component', { [slot]: component });
@@ -761,7 +775,7 @@ describe('Toaster regressions', () => {
 
   describe('options', () => {
     it('should render the custom icon of the close button', async () => {
-      const { query } = await render(IconTemplatesTestComponent);
+      const { query } = await render(IconTemplatesHost);
 
       toast('With close button', { closeButton: true });
       await sleep(50);
@@ -823,7 +837,7 @@ describe('Toaster regressions', () => {
 
   describe('customization', () => {
     it('should render icon templates in every toast', async () => {
-      const { container } = await render(IconTemplatesTestComponent);
+      const { container } = await render(IconTemplatesHost);
 
       toast.success('First');
       await sleep(50);

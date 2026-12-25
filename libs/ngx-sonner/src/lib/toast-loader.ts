@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 
 @Component({
   selector: 'ngx-sonner-loader',
@@ -12,8 +12,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
     </div>
   `,
   host: { 'aria-hidden': 'true' },
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class LoaderComponent {
+export class ToastLoader {
   protected readonly bars = Array(12).fill(0);
 }

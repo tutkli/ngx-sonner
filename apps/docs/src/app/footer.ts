@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 
 @Component({
   selector: 'docs-footer',
@@ -52,6 +52,5 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FooterComponent {}
+export class Footer {}

@@ -1,4 +1,4 @@
-import { getOffsetStyles } from '../lib/internal/offset';
+import { getOffsetStyles } from './offset';
 
 describe('getOffsetStyles', () => {
   it('should use the default offsets', () => {

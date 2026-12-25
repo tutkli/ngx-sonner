@@ -1,10 +1,5 @@
 import { Clipboard } from '@angular/cdk/clipboard';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 
 @Component({
   selector: 'docs-installation',
@@ -14,7 +9,7 @@ import {
 
       <code class="code">
         npm install ngx-sonner
-        <button aria-label="Copy code" class="copy" (click)="onCopy()">
+        <button aria-label="Copy code" class="copy" (click)="copy()">
           @if (copying()) {
             <div>
               <svg
@@ -89,14 +84,13 @@ import {
       display: flex;
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class InstallationComponent {
+export class Installation {
   private readonly clipboard = inject(Clipboard);
 
-  copying = signal(false);
+  protected readonly copying = signal(false);
 
-  onCopy() {
+  protected copy() {
     this.clipboard.copy('npm install ngx-sonner');
     this.copying.set(true);
     setTimeout(() => {

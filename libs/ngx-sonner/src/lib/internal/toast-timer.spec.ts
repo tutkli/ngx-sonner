@@ -1,4 +1,4 @@
-import { ToastTimer } from '../lib/internal/toast-timer';
+import { ToastTimer } from './toast-timer';
 
 describe('ToastTimer', () => {
   const onTimeout = vi.fn();

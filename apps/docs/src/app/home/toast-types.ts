@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { toast } from 'ngx-sonner';
-import { CodeBlockComponent } from './code-block.component';
-import { CustomComponent } from './custom.component';
+import { CodeBlock } from '../code-block';
+import { CustomToast } from './custom-toast';
 
 @Component({
-  selector: 'docs-types',
-  imports: [CodeBlockComponent],
+  selector: 'docs-toast-types',
+  imports: [CodeBlock],
   template: `
     <div>
       <h2>Types</h2>
@@ -27,10 +27,9 @@ import { CustomComponent } from './custom.component';
       <docs-code-block [code]="activeType().snippet" />
     </div>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TypeComponent {
-  allTypes = [
+export class ToastTypes {
+  protected readonly allTypes = [
     {
       name: 'Default',
       snippet: "toast('Event has been created')",
@@ -128,10 +127,10 @@ setTimeout(() => toast.success('Loaded', { id }), 3000);`,
     },
     {
       name: 'Custom',
-      snippet: `toast.custom(CustomComponent)`,
-      action: () => toast.custom(CustomComponent, { duration: 1000000 }),
+      snippet: `toast.custom(CustomToast)`,
+      action: () => toast.custom(CustomToast, { duration: 1000000 }),
     },
   ];
 
-  activeType = signal(this.allTypes[0]);
+  protected readonly activeType = signal(this.allTypes[0]);
 }

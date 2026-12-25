@@ -1,13 +1,8 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-} from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { ToastRef } from 'ngx-sonner';
 
 @Component({
-  selector: 'docs-test',
+  selector: 'docs-headless-toast',
   template: `
     <div class="headless">
       <p class="headlessTitle">Event Created</p>
@@ -70,9 +65,8 @@ import { ToastRef } from 'ngx-sonner';
       color: var(--gray12);
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TestComponent {
+export class HeadlessToast {
   protected readonly toastRef = inject(ToastRef);
-  eventName = input.required<string>();
+  readonly eventName = input.required<string>();
 }

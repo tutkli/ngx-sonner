@@ -1,7 +1,6 @@
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
-  ChangeDetectionStrategy,
   Component,
   computed,
   effect,
@@ -15,7 +14,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { IconComponent } from './icon.component';
 import { cn } from './internal/cn';
 import {
   getDefaultSwipeDirections,
@@ -26,8 +24,9 @@ import {
   SwipeAxis,
 } from './internal/swipe';
 import { ToastTimer } from './internal/toast-timer';
-import { LoaderComponent } from './loader.component';
 import { toastState } from './state';
+import { ToastIcon } from './toast-icon';
+import { ToastLoader } from './toast-loader';
 import { ToastRef } from './toast-ref';
 import {
   ActiveToast,
@@ -39,15 +38,8 @@ import {
 
 @Component({
   selector: 'li[ngx-sonner-toast]',
-  imports: [
-    NgComponentOutlet,
-    NgTemplateOutlet,
-    IconComponent,
-    LoaderComponent,
-  ],
-  providers: [
-    { provide: ToastRef, useExisting: forwardRef(() => ToastComponent) },
-  ],
+  imports: [NgComponentOutlet, NgTemplateOutlet, ToastIcon, ToastLoader],
+  providers: [{ provide: ToastRef, useExisting: forwardRef(() => Toast) }],
   host: {
     'data-sonner-toast': '',
     tabindex: '0',
@@ -74,10 +66,10 @@ import {
     '[attr.data-expanded]': 'expanded() || (expandByDefault() && mounted())',
     '[class]': 'classes()',
     '[style]': 'styles()',
-    '(pointerdown)': 'onPointerDown($event)',
-    '(pointerup)': 'onPointerUp($event)',
+    '(pointerdown)': 'startSwipe($event)',
+    '(pointerup)': 'endSwipe($event)',
     '(pointercancel)': 'resetSwipe()',
-    '(pointermove)': 'onPointerMove($event)',
+    '(pointermove)': 'moveSwipe($event)',
   },
   template: `
     @let data = toast();
@@ -92,7 +84,7 @@ import {
           [attr.aria-label]="options().closeButtonAriaLabel ?? 'Close toast'"
           [attr.data-disabled]="loading()"
           data-close-button
-          (click)="onCloseButtonClick()"
+          (click)="dismissWithButton()"
           [class]="cn(classnames?.closeButton, data.classes?.closeButton)">
           @if (iconTemplates().close; as template) {
             <ng-container [ngTemplateOutlet]="template" />
@@ -169,7 +161,7 @@ import {
           data-cancel
           [style]="data.cancelButtonStyle ?? options().cancelButtonStyle"
           [class]="cn(classnames?.cancelButton, data.classes?.cancelButton)"
-          (click)="onCancelClick($event)">
+          (click)="runCancel($event)">
           {{ cancel.label }}
         </button>
       }
@@ -178,35 +170,36 @@ import {
           data-button
           [style]="data.actionButtonStyle ?? options().actionButtonStyle"
           [class]="cn(classnames?.actionButton, data.classes?.actionButton)"
-          (click)="onActionClick($event)">
+          (click)="runAction($event)">
           {{ action.label }}
         </button>
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ToastComponent implements ToastRef, OnDestroy {
-  toast = input.required<ActiveToast>();
-  /** Options of the toaster, which those of the toast override. */
-  options = input.required<ToastOptions>();
-  index = input.required<number>();
-  offset = input.required<number>();
-  stackSize = input.required<number>();
-  position = input.required<Position>();
-  visibleToasts = input.required<number>();
-  duration = input.required<number>();
-  expanded = input.required<boolean>();
-  expandByDefault = input.required<boolean>();
-  /** Whether the countdown to close the toast is paused. */
-  paused = input.required<boolean>();
-  swipeDirections = input.required<SwipeDirection[] | undefined>();
-  invert = input.required<boolean>();
-  richColors = input.required<boolean>();
-  closeButton = input.required<boolean>();
-  iconTemplates = input.required<ToastIconTemplates>();
+export class Toast implements ToastRef, OnDestroy {
+  private readonly element: HTMLElement = inject(ElementRef).nativeElement;
 
-  heightChange = output<number>();
+  readonly toast = input.required<ActiveToast>();
+  /** Options of the toaster, which those of the toast override. */
+  readonly options = input.required<ToastOptions>();
+  readonly index = input.required<number>();
+  readonly offset = input.required<number>();
+  readonly stackSize = input.required<number>();
+  readonly position = input.required<Position>();
+  readonly visibleToasts = input.required<number>();
+  readonly duration = input.required<number>();
+  readonly expanded = input.required<boolean>();
+  readonly expandByDefault = input.required<boolean>();
+  /** Whether the countdown to close the toast is paused. */
+  readonly paused = input.required<boolean>();
+  readonly swipeDirections = input.required<SwipeDirection[] | undefined>();
+  readonly invert = input.required<boolean>();
+  readonly richColors = input.required<boolean>();
+  readonly closeButton = input.required<boolean>();
+  readonly iconTemplates = input.required<ToastIconTemplates>();
+
+  readonly heightChange = output<number>();
 
   protected readonly cn = cn;
   protected readonly mounted = signal(false);
@@ -304,7 +297,6 @@ export class ToastComponent implements ToastRef, OnDestroy {
     return duration === Number.POSITIVE_INFINITY ? null : duration;
   });
 
-  private readonly element: HTMLElement = inject(ElementRef).nativeElement;
   private readonly timer = new ToastTimer(() => {
     this.toast().onAutoClose?.(this.toast());
     this.close();
@@ -384,7 +376,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     }
   }
 
-  protected onPointerDown(event: PointerEvent) {
+  protected startSwipe(event: PointerEvent) {
     if (event.button !== 0 || this.loading() || !this.toast().dismissible) {
       return;
     }
@@ -403,7 +395,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     };
   }
 
-  protected onPointerMove(event: PointerEvent) {
+  protected moveSwipe(event: PointerEvent) {
     if (!this.pointerStart || this.removed()) return;
 
     const delta = {
@@ -416,7 +408,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     this.swipe.set(getSwipe(axis, delta[axis], this.allowedDirections()));
   }
 
-  protected onPointerUp(event: PointerEvent) {
+  protected endSwipe(event: PointerEvent) {
     if (!this.pointerStart || this.removed()) return;
 
     const swipe = this.swipe();
@@ -459,12 +451,12 @@ export class ToastComponent implements ToastRef, OnDestroy {
     return Math.abs(x) > Math.abs(y) ? 'x' : 'y';
   }
 
-  protected onCloseButtonClick() {
+  protected dismissWithButton() {
     if (this.loading() || !this.toast().dismissible) return;
     this.dismiss();
   }
 
-  protected onCancelClick(event: MouseEvent) {
+  protected runCancel(event: MouseEvent) {
     const toast = this.toast();
     if (toast.closing || !toast.dismissible) return;
     toast.cancel?.onClick?.(event);
@@ -472,7 +464,7 @@ export class ToastComponent implements ToastRef, OnDestroy {
     this.close();
   }
 
-  protected onActionClick(event: MouseEvent) {
+  protected runAction(event: MouseEvent) {
     const toast = this.toast();
     if (toast.closing) return;
     toast.action?.onClick(event);

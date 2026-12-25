@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Component } from '@angular/core';
 import { toast } from 'ngx-sonner';
 
 @Component({
@@ -185,8 +185,7 @@ import { toast } from 'ngx-sonner';
       }
     }
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HeroComponent {
+export class Hero {
   protected readonly toast = toast;
 }

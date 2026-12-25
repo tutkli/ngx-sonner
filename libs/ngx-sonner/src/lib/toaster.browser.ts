@@ -1,19 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, ElementRef, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NgxSonnerToaster, toast } from 'ngx-sonner';
-import { toastState } from '../../lib/state';
-import {
-  ToasterTestComponent,
-  ToastTestInputs,
-} from '../toaster-test.component';
-import { render, sleep } from '../utils';
 import {
   clickAt,
   dragWithMouse,
@@ -21,7 +9,10 @@ import {
   getCenter,
   isOnTop,
   moveMouse,
-} from './pointer';
+} from '../testing/pointer';
+import { render, sleep } from '../testing/render';
+import { ToasterHost, ToasterHostInputs } from '../testing/toaster-host';
+import { toastState } from './state';
 
 const LONG_TEXT = 'A long description that takes several lines. '.repeat(8);
 
@@ -30,9 +21,8 @@ const LONG_TEXT = 'A long description that takes several lines. '.repeat(8);
   template: `
     <button>In the dialog</button>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class DialogContentTestComponent {}
+class DialogContent {}
 
 @Component({
   selector: 'ngx-sonner-native-dialog-test',
@@ -43,9 +33,8 @@ class DialogContentTestComponent {}
       <ngx-sonner-toaster id="dialog" [appendToBody]="false" />
     </dialog>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class NativeDialogTestComponent {
+class NativeDialogHost {
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 }
 
@@ -56,14 +45,13 @@ const contentHeight = signal(40);
   template: `
     <div [style.height.px]="height()">Growing</div>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-class GrowingTestComponent {
+class GrowingContent {
   protected readonly height = contentHeight;
 }
 
-function setup(inputs: Partial<ToastTestInputs> = {}) {
-  return render(ToasterTestComponent, {
+function setup(inputs: Partial<ToasterHostInputs> = {}) {
+  return render(ToasterHost, {
     inputs: { callback: () => undefined, duration: Infinity, ...inputs },
   });
 }
@@ -139,7 +127,7 @@ describe('Toaster in a browser', () => {
       await setup();
 
       toast('Back');
-      toast.custom(GrowingTestComponent);
+      toast.custom(GrowingContent);
       const front = await getToast('Growing');
       const back = await getToast('Back');
       await moveMouse(getCenter(front));
@@ -289,7 +277,7 @@ describe('Toaster in a browser', () => {
 
       toast('Before');
       const before = await getToast('Before');
-      TestBed.inject(Dialog).open(DialogContentTestComponent);
+      TestBed.inject(Dialog).open(DialogContent);
       await settle();
       expect(isOnTop(before)).toBe(false);
 
@@ -308,8 +296,8 @@ describe('Toaster in a browser', () => {
     });
 
     it('should show the toasts in a native modal dialog', async () => {
-      const { fixture } = await render(NativeDialogTestComponent);
-      const { dialog } = fixture.componentInstance as NativeDialogTestComponent;
+      const { fixture } = await render(NativeDialogHost);
+      const { dialog } = fixture.componentInstance as NativeDialogHost;
       dialog().nativeElement.showModal();
 
       toast('Outside', { position: 'top-left' });
