@@ -191,8 +191,12 @@ toast.promise(promise, {
 Renders a toast with a loading spinner. Useful when you want to handle various states yourself instead of using a promise toast.
 
 ```ts
-toast.loading('Loading data');
+const id = toast.loading('Loading data');
+
+toast.success('Data loaded', { id });
 ```
+
+A loading toast stays open until you update it or dismiss it, unless it has its own `duration`.
 
 #### Custom Component
 
@@ -269,7 +273,7 @@ toast('Event has been created', {
 
 #### Dismissing toasts programmatically
 
-To remove a toast programmatically use `toast.dismiss(id)`. The `toast()` function return the id of the toast.
+To close a toast programmatically, with its exit animation, use `toast.dismiss(id)`. The `toast()` function returns the id of the toast. The `onDismiss` callback is not called.
 
 ```ts
 const toastId = toast('Event has been created');

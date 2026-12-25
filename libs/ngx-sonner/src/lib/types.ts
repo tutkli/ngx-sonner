@@ -62,7 +62,6 @@ export type ToastT = {
    * @default 4000
    */
   duration?: number;
-  delete?: boolean;
   /**
    * Control the sensitivity of the toast for screen readers.
    *
@@ -113,6 +112,12 @@ export type ToastT = {
    * @default 'bottom-right'
    */
   position?: Position;
+};
+
+/** Toast as it is kept in the state. */
+export type ActiveToast = ToastT & {
+  /** Whether its exit animation has started. */
+  closing: boolean;
 };
 
 export type Position =

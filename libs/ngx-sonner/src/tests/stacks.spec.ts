@@ -1,7 +1,11 @@
 import { createStacks } from '../lib/internal/stacks';
 import { Position } from '../lib/types';
 
-const toastAt = (id: number, position?: Position) => ({ id, position });
+const toastAt = (id: number, position?: Position, closing = false) => ({
+  id,
+  position,
+  closing,
+});
 
 describe('createStacks', () => {
   it('should include the default position without toasts', () => {
@@ -26,6 +30,21 @@ describe('createStacks', () => {
       ['bottom-right', [2, 1]],
       ['top-left', [3]],
     ]);
+  });
+
+  it('should not reserve space for the toasts that are closing', () => {
+    const [stack] = createStacks(
+      [toastAt(3, undefined, true), toastAt(2), toastAt(1)],
+      new Map([
+        [3, 90],
+        [2, 50],
+        [1, 60],
+      ]),
+      'bottom-right'
+    );
+
+    expect(stack.frontHeight).toBe(50);
+    expect(stack.toasts.map(({ offset }) => offset)).toEqual([0, 0, 64]);
   });
 
   it('should skip the toasts without a height', () => {
